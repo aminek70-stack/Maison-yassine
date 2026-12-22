@@ -15,6 +15,7 @@
 <link rel="apple-touch-icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 180 180'><rect width='180' height='180' rx='22' fill='%236b1a3a'/><text x='90' y='125' font-size='95' text-anchor='middle'>👑</text></svg>">
 
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script src="./auth.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@tabler/icons-webfont@latest/tabler-icons.min.css">
 <style>
@@ -2894,9 +2895,9 @@ function renderLogin() {
     </div>
   `;
 
-  function doLogin() {
+  async function doLogin() {
     const emailVal = document.getElementById('lg-email').value.trim();
-    const pwdVal = document.getElementById('lg-pwd').value.trim();
+    const pwdVal = document.getElementById('lg-pwd').value;
     const errEl = document.getElementById('lg-error');
     const btnEl = document.getElementById('lg-btn');
     
@@ -2910,18 +2911,16 @@ function renderLogin() {
     btnEl.disabled = true;
     errEl.style.display = 'none';
     
-    db.from('employes').select('*').eq('email', emailVal).eq('mot_de_passe', pwdVal).eq('actif', true)
-      .then(({data, error}) => {
-        if(error || !data || data.length === 0) {
-          errEl.style.display = 'block';
-          errEl.textContent = 'Email ou mot de passe incorrect';
-          btnEl.textContent = '🔑 Se connecter';
-          btnEl.disabled = false;
-        } else {
-          state.user = data[0];
-          loadAllData();
-        }
-      });
+    try {
+      state.user = await MaisonYassineAuth.signIn(db, emailVal, pwdVal, true);
+      await loadAllData();
+    } catch (e) {
+      state.user = null;
+      errEl.style.display='block';
+      errEl.textContent = e.message || 'Connexion impossible';
+      btnEl.textContent = '🔑 Se connecter';
+      btnEl.disabled = false;
+    }
   }
 
   setTimeout(() => {
@@ -2938,6 +2937,7 @@ function renderLogin() {
 
 // ===== CHARGEMENT DONNÉES =====
 async function loadAllData() {
+  if (!state.user) { render(renderLogin()); return; }
   render(renderLoading());
   try {
     const timeoutP = new Promise((_,rej)=>setTimeout(()=>rej(new Error('TIMEOUT')),15000));
@@ -2945,7 +2945,7 @@ async function loadAllData() {
       db.from('articles').select('*').order('nom'),
       db.from('factures').select('*').order('created_at',{ascending:false}),
       db.from('fournisseurs').select('*').order('nom'),
-      db.from('employes').select('*').order('nom'),
+      db.from('employes').select('id,nom,email,role,actif').order('nom'),
       db.from('mouvements_stock').select('*').order('created_at',{ascending:false}).limit(100),
       db.from('facture_lignes').select('*'),
       db.from('charges').select('*').order('date',{ascending:false})
@@ -3222,7 +3222,7 @@ function renderApp() {
       )
     ),
     h('div',{style:{padding:'10px 12px'}},
-      h('button',{onClick:()=>{ state.user=null; state.page='dashboard'; render(renderLogin()); },
+      h('button',{onClick:async()=>{ try { await MaisonYassineAuth.signOut(db); state.user=null; window.location.reload(); } catch(e) { showError(e.message); } },
         style:{width:'100%',background:'rgba(233,69,96,0.15)',border:'1px solid rgba(233,69,96,0.3)',borderRadius:'8px',padding:'7px',cursor:'pointer',fontSize:'11px',color:'rgba(233,69,96,0.8)',fontWeight:600,display:'flex',alignItems:'center',justifyContent:'center',gap:'5px'}},
         h('span',{style:{fontSize:'12px'}},ICONS['logout']), 'Déconnexion'
       )
@@ -8641,8 +8641,18 @@ window.addEventListener('resize', () => {
 });
 
 // ===== DÉMARRAGE =====
-state.user = {id:'00000000-0000-0000-0000-000000000000', nom:'Administrateur', role:'admin', actif:true, email:'admin@maisonyassine.ma'};
-loadAllData();
+(async function restoreSecureSession() {
+  try {
+    state.user = await MaisonYassineAuth.profile(db, true);
+    if(state.user) await loadAllData();
+    else render(renderLogin());
+  } catch(e) {
+    state.user = null;
+    await db.auth.signOut({scope:"local"}).catch(()=>{});
+    render(renderLogin());
+    showError(e.message || "Session indisponible");
+  }
+})();
 </script>
 
 <!-- Désactivation Service Worker -->
