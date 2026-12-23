@@ -2516,6 +2516,14 @@ function consigMois(m,y){
   return {ca:+ca.toFixed(2),cout:+cout.toFixed(2)};
 }
 function compteCA(f){ return !f.exclu_calcul && (f.statut==='Payée' || (f.statut==='En attente' && f.mode_paiement==='transporteur' && f.transporteur_probleme!=='Perdu')); }
+function actifFinancier(f){return !f.exclu_calcul && f.statut!=='Annulée';}
+function encaisse(F){return actifFinancier(F)&&F.statut==='Payée';}
+function creanceActive(f){return actifFinancier(f)&&isCredit(f);}
+function chezTransporteur(f){return actifFinancier(f)&&isTransp(f)&&!aRamasser(f);}
+function totalEncaisseMois(factures,m,y){
+ return factures.filter(f=>{if(!encaisse(f))return false;const d=new Date(f.date_paiement||f.created_at);return d.getMonth()===m&&d.getFullYear()===y;}).reduce((sum,f)=>sum+Number(f.total_ht||0),0);
+}
+
 function aRamasser(f){ return f.livraison_statut==='A ramasser' && f.statut!=='Annulée'; }
 function texteTransporteur(f){
   const l=[]; l.push((f.client_nom||'').trim());
@@ -2579,7 +2587,7 @@ function joursDepuis(d){ return Math.max(0, Math.floor((Date.now()-new Date(d).g
 function transpEnAttente(){
   const map={};
   TRANSPORTEURS.forEach(n=>{ map[n]={nom:n,factures:[],total:0}; });
-  state.factures.filter(f=>isTransp(f)&&!aRamasser(f)).forEach(f=>{
+  state.factures.filter(chezTransporteur).forEach(f=>{
     const n=f.transporteur||'(transporteur non précisé)';
     if(!map[n]) map[n]={nom:n,factures:[],total:0};
     map[n].factures.push(f); map[n].total+=facMontant(f);
@@ -3011,7 +3019,7 @@ function renderInventaire() {
   const cmupDe=a=>Number((a.cmup||a.prix_achat)||0);
   const wrap=h('div',{style:{paddingBottom:'30px'}});
   const zone=h('div',{});
-  let enCours=false, ordre=Object.keys(br.counts).map(Number);
+  let enCours=false, ordre=Object.keys(br.counts);
 
   function calc(){
     const parId=new Map(state.articles.map(a=>[a.id,a]));
@@ -3123,19 +3131,11 @@ function renderInventaire() {
     enCours=true;
     const date=new Date().toLocaleDateString('fr-FR');
     let ok=0, erreurs=[];
-    for(const l of avecEcart){
-      const art=state.articles.find(a=>a.id===l.a.id); if(!art) continue;
-      const {error}=await db.from('articles').update({stock:l.c}).eq('id',art.id);
-      if(error){ erreurs.push(art.ref+' : '+error.message); continue; }
-      const diff=l.c-(Number(art.stock)||0);
-      state.articles=state.articles.map(a=>a.id===art.id?{...a,stock:l.c}:a);
-      if(diff!==0){
-        const r=await db.from('mouvements_stock').insert({article_id:art.id,type:diff>0?'entree':'sortie',quantite:Math.abs(diff),motif:'Inventaire '+date+' (théorique '+l.th+' → compté '+l.c+')',employe_id:state.user.id}).select().single();
-        if(r.error){ if(!erreurs.mv) erreurs.mv=r.error.message; }
-        else if(r.data) state.mouvements=[{...r.data,articles:art},...(state.mouvements||[])];
-      }
-      ok++;
-    }
+    const r=await db.rpc('my_apply_inventory',{p_counts:toutes.map(l=>({id:l.a.id,expected:l.th,count:l.c})),p_complete:br.complet});
+    if(r.error){ enCours=false; showError('Inventaire non appliqué : '+r.error.message+' — le brouillon est conservé. Recharge les stocks et réessaie.'); return; }
+    for(const x of r.data.stocks||[]) state.articles=state.articles.map(a=>a.id===x.id?{...a,stock:x.stock}:a);
+    state.mouvements=[...(r.data.mouvements||[]).map(m=>({...m,articles:state.articles.find(a=>a.id===m.article_id)})),...(state.mouvements||[])];
+    ok=(r.data.stocks||[]).length;
     enCours=false;
     const manq=avecEcart.filter(l=>l.ecart<0).reduce((t,l)=>t+l.val,0), exc=avecEcart.filter(l=>l.ecart>0).reduce((t,l)=>t+l.val,0);
     const hist=lire(CLEH,[]);
@@ -3446,9 +3446,10 @@ function renderDashboard() {
     h('div',{style:{background:'#fff',borderRadius:'16px',border:'1px solid rgba(0,0,0,0.06)',boxShadow:'0 2px 14px rgba(93,21,53,0.06)',padding:'12px 14px',marginBottom:'10px'}},
       h('p',{style:{margin:'0 0 10px',fontSize:'11px',fontWeight:700,color:C.accent,textTransform:'uppercase'}},'📈 Ventes du mois'),
       h('div',{style:{display:'grid',gridTemplateColumns:'repeat(auto-fit,minmax(130px,1fr))',gap:'8px'}},
-        kpi('wallet','CA du jour',caJour.toFixed(2)+' DH','#0f6e56',aujourdhui.length+' ticket(s) payé(s)'),
-        kpi('trending-up','CA Encaissé',CA.toFixed(2)+' DH','#0f6e56','Tickets payés (hors transport)'),
-        kpi('receipt','Nb Tickets',String(facsMois.length),C.accent,payees.length+' payés'),
+        kpi('wallet','CA du jour',caJour.toFixed(2)+' DH','#0f6e56',aujourdhui.length+' ticket(s) retenu(s)'),
+        kpi('trending-up','CA retenu',CA.toFixed(2)+' DH','#0f6e56','Payés + transporteur non perdu (hors frais)'),
+        kpi('wallet','CA réellement encaissé',totalEncaisseMois(state.factures,curMonth,curYear).toFixed(2)+' DH','#0f6e56','Tickets réglés ce mois, hors frais'),
+        kpi('receipt','Tickets actifs',String(facsMois.filter(actifFinancier).length),C.accent,facsMois.filter(encaisse).length+' payés'),
         kpi('shopping-cart','Articles vendus',String(nbArts),'#185fa5','Quantité totale'),
         kpi('wallet','Panier moyen',panier.toFixed(2)+' DH','#ba7517','Par facture')
       )
@@ -4466,71 +4467,15 @@ function renderStock() {
       const batchId = Date.now().toString(36);
       const tag = ' · '+(lastFileName||'fichier').replace(/[#·]/g,'')+' · #'+batchId;
       const snap = {id:batchId, at:new Date().toISOString(), file:lastFileName, mode, upd:[], created:[]};
-      // 1. Mise à jour des articles existants
-      for(const p of preview.existing) {
-        const art = p.art;
-        const stockAvant = art.stock||0;
-        let newStock, newCmup = art.cmup || art.prix_achat || 0, mvType, mvQte, mvMotif;
-
-        if(mode==='remplacer'){
-          // INVENTAIRE : le stock du fichier ECRASE le stock actuel
-          newStock = p.qte;
-          if(p.cmup > 0) newCmup = p.cmup;              // CMUP remplacé si fourni
-          const ecart = newStock - stockAvant;
-          mvType = ecart>=0 ? 'entree' : 'sortie';
-          mvQte = Math.abs(ecart);
-          mvMotif = 'Inventaire (import)'+tag;
-        } else {
-          // REAPPRO : le stock du fichier S'AJOUTE
-          newStock = stockAvant + p.qte;
-          if(p.cmup > 0) newCmup = ((stockAvant * (art.cmup||art.prix_achat||0)) + (p.qte * p.cmup)) / (newStock||1);
-          mvType = 'entree';
-          mvQte = p.qte;
-          mvMotif = 'Réappro (import)'+tag;
-        }
-
-        const upd = {stock:newStock, cmup:newCmup};
-        if(p.pv3!=null) upd.pv3 = p.pv3;
-        if(p.pv4!=null) upd.pv4 = p.pv4;
-        const {error:e1} = await db.from('articles').update(upd).eq('id', art.id);
-        if(e1){ err++; continue; }
-        if(mvQte > 0){ const rm = await db.from('mouvements_stock').insert({article_id:art.id, type:mvType, quantite:mvQte, motif:mvMotif, employe_id:state.user.id}); if(rm.error) mvErr = rm.error.message; }
-        snap.upd.push({id:art.id, d:newStock-stockAvant, cmup:art.cmup||0, pv3:art.pv3==null?null:art.pv3, pv4:art.pv4==null?null:art.pv4});
-        state.articles = state.articles.map(a=>a.id===art.id?{...a,stock:newStock,cmup:newCmup,...(p.pv3!=null?{pv3:p.pv3}:{}),...(p.pv4!=null?{pv4:p.pv4}:{})}:a);
-        updated++;
-      }
-      
-      // 2. Création des nouveaux articles
-      for(const p of preview.newOnes) {
-        const artData = {
-          ref: p.code.toUpperCase(),
-          nom: p.nom,
-          categorie: p.categorie || '',
-          sous_categorie: p.sous_categorie || '',
-          prix_achat: p.cmup || 0,
-          prix_vente: p.pv3 || p.pv4 || 0,
-          pv3: p.pv3 || null,
-          pv4: p.pv4 || null,
-          cmup: p.cmup || 0,
-          stock: p.qte,
-          unite: 'pcs'
-        };
-        const {data:nd, error:e2} = await db.from('articles').insert(artData).select().single();
-        if(e2 || !nd){ err++; continue; }
-        { const rm = await db.from('mouvements_stock').insert({article_id:nd.id, type:'entree', quantite:p.qte, motif:'Import Excel (création)'+tag, employe_id:state.user.id}); if(rm.error) mvErr = rm.error.message; }
-        snap.created.push(nd.id);
-        state.articles.push(nd);
-        // Ajouter au PRIX_CATALOGUE en mémoire pour affichage PV3/PV4 dans le tableau stock
-        if(p.pv3 > 0 || p.pv4 > 0) {
-          PRIX_CATALOGUE[p.code.toUpperCase()] = {
-            pv1: p.pv4 || p.pv3 || 0,
-            pv2: p.pv3 || p.pv4 || 0,
-            cmup: p.cmup || 0
-          };
-        }
-        created++;
-      }
-      
+      const rows=[
+        ...preview.existing.map(p=>({id:p.art.id,expected:p.art.stock||0,qte:p.qte,cmup:p.cmup,pv3:p.pv3,pv4:p.pv4})),
+        ...preview.newOnes.map(p=>({ref:p.code,nom:p.nom,categorie:p.categorie,sous_categorie:p.sous_categorie,qte:p.qte,cmup:p.cmup,pv3:p.pv3,pv4:p.pv4}))
+      ];
+      const r=await db.rpc('my_owner_import',{p_rows:rows,p_mode:mode,p_tag:tag});
+      if(r.error){btn.disabled=false;btn.textContent='✓ Importer';showError('Aucune ligne importée : '+r.error.message);return;}
+      updated=r.data.updated;created=r.data.created;snap.upd=r.data.upd;snap.created=r.data.created_ids;
+      for(const a of r.data.articles||[]){ const i=state.articles.findIndex(x=>x.id===a.id);if(i<0)state.articles.push(a);else state.articles[i]=a; }
+      state.mouvements=[...(r.data.mouvements||[]).map(m=>({...m,articles:state.articles.find(a=>a.id===m.article_id)})),...(state.mouvements||[])];
       try{ const j=JSON.parse(localStorage.getItem('import_journal')||'[]'); j.unshift(snap); localStorage.setItem('import_journal',JSON.stringify(j.slice(0,20))); }catch(e){}
       overlay.remove();
       if(mvErr) alert('Import terminé, mais les mouvements de stock n\'ont pas pu être enregistrés.\nMessage de la base : '+mvErr+'\n\nEnvoie ce message pour qu\'on corrige.');
@@ -4636,8 +4581,8 @@ function renderStock() {
               h('td',{style:{padding:'9px 12px',fontWeight:700,color:a.stock===0?C.accent:a.stock<2?C.amber:C.teal}},String(a.stock)),
               h('td',{style:{padding:'9px 12px',color:C.muted}},a.unite),
               h('td',{style:{padding:'9px 12px',color:'#185fa5',fontWeight:600}},(a.cmup||a.prix_achat).toFixed(2)+' DH'),
-              h('td',{style:{padding:'9px 12px',color:'#7c3aed',fontWeight:600}},cat?cat.pv1.toFixed(2)+' DH':'-'),
-              h('td',{style:{padding:'9px 12px',color:'#c2410c',fontWeight:600}},a.prix_vente?a.prix_vente.toFixed(2)+' DH':'-'),
+              h('td',{style:{padding:'9px 12px',color:'#7c3aed',fontWeight:600}},(a.pv4??cat?.pv1)!=null?Number(a.pv4??cat?.pv1).toFixed(2)+' DH':'-'),
+              h('td',{style:{padding:'9px 12px',color:'#c2410c',fontWeight:600}},(a.pv3??a.prix_vente)?Number(a.pv3??a.prix_vente).toFixed(2)+' DH':'-'),
               h('td',{style:{padding:'9px 12px',fontWeight:600,color:'#0f6e56'}},(a.stock*(a.cmup||a.prix_achat)).toFixed(2)+' DH'),
               h('td',{style:{padding:'9px 12px'}},badge(a.stock===0?'Rupture':a.stock<2?'Faible':'OK',a.stock===0?'red':a.stock<2?'amber':'green'))
             );
@@ -4829,7 +4774,7 @@ function renderTickets() {
 
     // Raccourcis : transporteur / créances
     {
-      const dueT=state.factures.filter(isTransp), dueC=state.factures.filter(isCredit);
+      const dueT=state.factures.filter(chezTransporteur), dueC=state.factures.filter(creanceActive);
       const sumT=dueT.reduce((s,f)=>s+facMontant(f),0), sumC=dueC.reduce((s,f)=>s+facMontant(f),0);
       const rowB=document.createElement('div');
       rowB.style.cssText='display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:14px';
@@ -5089,7 +5034,7 @@ function renderTickets() {
     const back=document.createElement('button');
     back.style.cssText='width:100%;background:#f8f7f4;color:#5d1535;border:2px solid #5d1535;border-radius:10px;padding:12px;font-size:14px;font-weight:700;cursor:pointer;margin-bottom:12px';
     back.textContent='← Retour à mes tickets'; back.onclick=showListe; wrap.appendChild(back);
-    const dus=state.factures.filter(isCredit);
+    const dus=state.factures.filter(creanceActive);
     const total=dus.reduce((s,f)=>s+facMontant(f),0);
     const top=document.createElement('div');
     top.style.cssText='background:#5d1535;border-radius:12px;padding:16px;margin-bottom:14px;color:#fff';
@@ -6729,7 +6674,7 @@ function renderRapport() {
 
       // KPIs
       wrap.appendChild(h('div',{style:{display:'grid',gridTemplateColumns:'1fr 1fr',gap:'8px',marginBottom:'12px'}},
-        kpi('trending-up','CA Encaissé',CA.toFixed(2)+' DH','#0f6e56','Tickets payés (hors transport)'),
+        kpi('trending-up','CA retenu',CA.toFixed(2)+' DH','#0f6e56','Payés + transporteur non perdu (hors frais)'),
         kpi('receipt','Nb Tickets',facs.length,'#ec4899',payees.length+' payés'),
         kpi('shopping-cart','Articles vendus',String(nbArts),'#185fa5','Quantité totale'),
         kpi('wallet','Panier moyen',panier.toFixed(2)+' DH','#ba7517','Par facture'),
@@ -7619,7 +7564,7 @@ function renderCharges() {
 
     // KPIs
     wrap.appendChild(h('div',{style:{display:'grid',gridTemplateColumns:'1fr 1fr 1fr',gap:'8px',marginBottom:'14px'}},
-      kpi('trending-up','CA Encaissé',CA.toFixed(2)+' DH','#0f6e56','Ventes payées'),
+      kpi('trending-up','CA retenu',CA.toFixed(2)+' DH','#0f6e56','Selon règle CA du rapport'),
       kpi('shopping-bag','Coût achats',totalCoutMois.toFixed(2)+' DH','#ba7517','Prix achat × Qté'),
       kpi('minus','Total Charges',totalCharges.toFixed(2)+' DH','#ec4899',chargeMois.length+' charges'),
       kpi('calculator','Résultat NET',(resultatNet>=0?'+':'')+resultatNet.toFixed(2)+' DH',resColor,'CA - Achats - Charges')
@@ -7845,11 +7790,13 @@ function renderConsignation() {
   let consignataires = [];
 
   async function loadConsignations() {
-    const [cs, cns] = await Promise.all([
+    const [cs, cns, balances] = await Promise.all([
       db.from('consignations').select('*').order('created_at',{ascending:false}),
-      db.from('consignataires').select('*').order('nom')
+      db.from('consignataires').select('*').order('nom'),db.rpc('my_consignation_balances')
     ]);
-    consignations = cs.data||[];
+    if(cs.error||cns.error||balances.error){showToast("❌ Consignations non chargées");return;}
+    const byId=new Map((balances.data||[]).map(b=>[b.id,b]));
+    consignations = (cs.data||[]).map(c=>({...c,balance:byId.get(c.id)}));
     consignataires = cns.data||[];
     buildUI();
   }
@@ -7876,9 +7823,9 @@ function renderConsignation() {
 
     // Résumé global
     const totalPA = consignations.reduce((s,c)=>s+(c.valeur_stock_pa||0),0);
-    const totalPV1 = consignations.reduce((s,c)=>s+(c.valeur_vente_pv1||0),0);
+    const totalPV1 = consignations.reduce((s,c)=>s+Number(c.balance?.net_due??c.valeur_vente_pv1??0),0);
     const totalEnc = consignations.reduce((s,c)=>s+(c.total_encaisse||0),0);
-    const totalReste = totalPV1 - totalEnc;
+    const totalReste = consignations.reduce((s,c)=>s+Number(c.balance?.remaining??Math.max(0,(c.valeur_vente_pv1||0)-(c.total_encaisse||0))),0);
 
     const resumeGrid = h('div',{style:{display:'grid',gridTemplateColumns:'repeat(auto-fill,minmax(170px,1fr))',gap:'10px',marginBottom:'18px'}});
     [
@@ -7904,7 +7851,7 @@ function renderConsignation() {
     }
 
     consignations.forEach(c=>{
-      const reste = (c.valeur_vente_pv1||0) - (c.total_encaisse||0);
+      const reste = Number(c.balance?.remaining??Math.max(0,(c.valeur_vente_pv1||0)-(c.total_encaisse||0)));
       const statutColor = c.statut==='clôturée'?'#10b981':c.statut==='partiellement réglée'?'#f59e0b':'#ec4899';
       const card = h('div',{style:{background:C.card,border:'1px solid '+C.border,borderRadius:'14px',padding:'14px 16px',marginBottom:'10px',cursor:'pointer'}});
       card.onclick = async()=>{
@@ -8084,47 +8031,9 @@ function renderConsignation() {
 
       btnSave.disabled=true; btnSave.textContent='Enregistrement...';
       try {
-        // Créer consignataire
-        const {data:cData,error:cErr} = await db.from('consignataires').insert({nom:consigNom.trim(),telephone:consigTel.trim()}).select().single();
-        if(cErr) throw cErr;
-
-        const totPA = lignes.reduce((s,l)=>s+l.qte_sortie*l.prix_achat,0);
-        const totPV = lignes.reduce((s,l)=>s+l.qte_sortie*l.pv1,0);
-        const num = 'CONS-'+Date.now().toString().slice(-6);
-
-        // Créer consignation
-        const {data:consData,error:consErr} = await db.from('consignations').insert({
-          numero:num, consignataire_id:cData.id, consignataire_nom:consigNom.trim(),
-          date_sortie:consigDate,
-          statut:'ouverte', valeur_stock_pa:totPA, valeur_vente_pv1:totPV, total_encaisse:0
-        }).select().single();
-        if(consErr) throw consErr;
-
-        // Insérer lignes
-        const lignesClean = lignes.map(l=>({
-          consignation_id: consData.id,
-          article_id: l.article_id,
-          designation: l.designation,
-          code_article: l.code_article,
-          qte_sortie: l.qte_sortie,
-          qte_vendue: 0,
-          qte_retournee: 0,
-          prix_achat: l.prix_achat,
-          pv1: l.pv1
-        }));
-        const {error:lignesErr} = await db.from('consignation_lignes').insert(lignesClean);
-        if(lignesErr) throw lignesErr;
-
-        // Déduire stock
-        for(const l of lignes){
-          const art = state.articles.find(a=>a.id===l.article_id);
-          if(art){
-            const newStock = Math.max(0,(art.stock||0)-l.qte_sortie);
-            await db.from('articles').update({stock:newStock}).eq('id',art.id);
-            state.articles = state.articles.map(a=>a.id===art.id?{...a,stock:newStock}:a);
-          }
-        }
-
+        const res=await db.rpc('my_consignation_create',{p_numero:'CONS-'+Date.now().toString().slice(-6),p_nom:consigNom.trim(),p_tel:consigTel.trim(),p_date:consigDate,p_lines:lignes.map(l=>({article_id:l.article_id,qte_sortie:l.qte_sortie,pv1:l.pv1}))});
+        if(res.error) throw res.error;
+        for(const x of res.data.stocks||[]) state.articles=state.articles.map(a=>a.id===x.id?{...a,stock:x.stock}:a);
         showToast('✅ Consignation créée ! Stock déduit.');
         await loadConsignations();
         vue='liste'; buildUI();
@@ -8144,9 +8053,9 @@ function renderConsignation() {
 
     const lignes = c.lignes||[];
     const paiements = c.paiements||[];
-    const totalPV1 = c.valeur_vente_pv1||0;
+    const totalPV1 = Math.max(0,Number(c.valeur_vente_pv1||0)-lignes.reduce((s,l)=>s+Number(l.qte_retournee||0)*Number(l.pv1||0),0)-paiements.reduce((s,p)=>s+Number(p.remise||0),0));
     const totalEnc = paiements.reduce((s,p)=>s+(p.montant_recu||0),0);
-    const reste = totalPV1 - totalEnc;
+    const reste = Math.max(0,totalPV1 - totalEnc);
 
     const detail = h('div',{});
 
@@ -8311,18 +8220,8 @@ function renderConsignation() {
         if(mRecu<=0){showToast('⚠️ Montant reçu requis');return;}
         btnPay.disabled=true;
         try {
-          // mise à jour des quantités vendues par ligne
-          for(const l of lignes){ const q=sel[l.id]||0; if(q>0){
-            const r=await db.from('consignation_lignes').update({qte_vendue:(l.qte_vendue||0)+q}).eq('id',l.id);
-            if(r.error) throw r.error; } }
-          const remise = Math.max(0,mPV1-mRecu);
-          await db.from('consignation_paiements').insert({
-            consignation_id:c.id, date_paiement:new Date().toISOString().split('T')[0],
-            articles_vendus:artVendus, montant_pv1:mPV1, montant_recu:mRecu, remise, notes
-          });
-          const newEnc = totalEnc+mRecu;
-          const newStatut = newEnc>=totalPV1?'clôturée':newEnc>0?'partiellement réglée':'ouverte';
-          await db.from('consignations').update({total_encaisse:newEnc,statut:newStatut}).eq('id',c.id);
+          const p=await db.rpc('my_consignation_payment',{p_id:c.id,p_lines:lignes.filter(l=>(sel[l.id]||0)>0).map(l=>({id:l.id,qty:sel[l.id]})),p_received:mRecu,p_notes:notes});
+          if(p.error) throw p.error;
           showToast('✅ Paiement enregistré !');
 
           // Recharger
@@ -8345,21 +8244,9 @@ function renderConsignation() {
       btnRetour.onclick=async()=>{
         if(!confirm('Clôturer cette consignation ? Les invendus seront remis en stock.'))return;
         try {
-          for(const l of lignes){
-            const vendu=l.qte_vendue||0;
-            const retourne=l.qte_retournee||0;
-            const invendu=(l.qte_sortie||0)-vendu-retourne;
-            if(invendu>0){
-              const art=state.articles.find(a=>a.id===l.article_id);
-              if(art){
-                const newStock=(art.stock||0)+invendu;
-                await db.from('articles').update({stock:newStock}).eq('id',art.id);
-                state.articles=state.articles.map(a=>a.id===art.id?{...a,stock:newStock}:a);
-                await db.from('consignation_lignes').update({qte_retournee:retourne+invendu}).eq('id',l.id);
-              }
-            }
-          }
-          await db.from('consignations').update({statut:'clôturée'}).eq('id',c.id);
+          const r=await db.rpc('my_consignation_close',{p_id:c.id});
+          if(r.error) throw r.error;
+          for(const x of r.data.stocks||[]) state.articles=state.articles.map(a=>a.id===x.id?{...a,stock:x.stock}:a);
           showToast('✅ Clôturée ! Invendus remis en stock.');
           await loadConsignations(); vue='liste'; buildUI();
         } catch(e){showToast('❌ Erreur: '+(e.message||e));}
@@ -8387,6 +8274,13 @@ function renderConsignation() {
       }
     };
     
+    async function refreshConsigEdit(r,msg){
+      if(r.error){showToast('❌ Erreur : '+r.error.message);return;}
+      for(const x of r.data.stocks||[]) state.articles=state.articles.map(a=>a.id===x.id?{...a,stock:x.stock}:a);
+      const [record,ls,ps]=await Promise.all([db.from('consignations').select('*').eq('id',c.id).single(),db.from('consignation_lignes').select('*').eq('consignation_id',c.id),db.from('consignation_paiements').select('*').eq('consignation_id',c.id)]);
+      if(record.error||ls.error||ps.error){showToast('⚠ Modification enregistrée, recharge la page');return;}
+      consignationActive={...record.data,lignes:ls.data||[],paiements:ps.data||[]}; showToast(msg); buildUI();
+    }
     function buildEditForm(){
       editForm.innerHTML='';
       editForm.appendChild(h('p',{style:{margin:'0 0 12px',fontWeight:700,color:C.accent}},'✏️ Modifier la consignation'));
@@ -8408,6 +8302,7 @@ function renderConsignation() {
       };
       editForm.appendChild(btnSaveNom);
       
+      if(c.statut==='clôturée') return;
       // Articles existants
       editForm.appendChild(h('p',{style:{margin:'0 0 8px',fontWeight:600,fontSize:'13px'}},'📋 Articles existants'));
       
@@ -8427,13 +8322,8 @@ function renderConsignation() {
           );
           btnSaveQ.onclick=async()=>{
             const newQte=Math.max(1,parseInt(qInp.value)||1);
-            await db.from('consignation_lignes').update({qte_sortie:newQte}).eq('id',l.id);
-            l.qte_sortie=newQte;
-            // Recalculer totaux
-            const totPA=c.lignes.reduce((s,x)=>s+x.qte_sortie*x.prix_achat,0);
-            const totPV=c.lignes.reduce((s,x)=>s+x.qte_sortie*x.pv1,0);
-            await db.from('consignations').update({valeur_stock_pa:totPA,valeur_vente_pv1:totPV}).eq('id',c.id);
-            showToast('✅ Quantité mise à jour !');
+            const r=await db.rpc('my_consignation_edit_line',{p_id:c.id,p_line:l.id,p_article:null,p_qty:newQte,p_pv:null});
+            await refreshConsigEdit(r,'✅ Quantité mise à jour !');
           };
           row.appendChild(btnSaveQ);
           
@@ -8442,13 +8332,8 @@ function renderConsignation() {
           );
           btnDel.onclick=async()=>{
             if(!confirm('Supprimer cet article de la consignation ?'))return;
-            await db.from('consignation_lignes').delete().eq('id',l.id);
-            c.lignes=c.lignes.filter(x=>x.id!==l.id);
-            const totPA=c.lignes.reduce((s,x)=>s+x.qte_sortie*x.prix_achat,0);
-            const totPV=c.lignes.reduce((s,x)=>s+x.qte_sortie*x.pv1,0);
-            await db.from('consignations').update({valeur_stock_pa:totPA,valeur_vente_pv1:totPV}).eq('id',c.id);
-            showToast('🗑️ Article supprimé');
-            buildLignesEdit();
+            const r=await db.rpc('my_consignation_edit_line',{p_id:c.id,p_line:l.id,p_article:null,p_qty:0,p_pv:null});
+            await refreshConsigEdit(r,'🗑️ Article supprimé');
           };
           row.appendChild(btnDel);
           lignesWrap2.appendChild(row);
@@ -8474,26 +8359,8 @@ function renderConsignation() {
           const btn=h('button',{type:'button',style:{display:'block',width:'100%',textAlign:'left',background:C.bg,border:'1px solid '+C.border,borderRadius:'8px',padding:'6px 10px',cursor:'pointer',marginBottom:'4px',fontSize:'12px'}});
           btn.textContent=(a.ref||'')+(a.ref?' — ':'')+a.nom+' | CMUP:'+(a.cmup||0)+' PV:'+(a.prix_vente||0);
           btn.onclick=async()=>{
-            const newLigne={
-              consignation_id:c.id,
-              article_id:a.id,
-              designation:a.nom,
-              code_article:a.ref||'',
-              qte_sortie:1,
-              qte_vendue:0,
-              qte_retournee:0,
-              prix_achat:a.cmup||0,
-              pv1:a.prix_vente||0
-            };
-            const {data:nl,error:nlErr}=await db.from('consignation_lignes').insert(newLigne).select().single();
-            if(nlErr){showToast('❌ Erreur: '+nlErr.message);return;}
-            c.lignes.push(nl);
-            const totPA=c.lignes.reduce((s,x)=>s+x.qte_sortie*x.prix_achat,0);
-            const totPV=c.lignes.reduce((s,x)=>s+x.qte_sortie*x.pv1,0);
-            await db.from('consignations').update({valeur_stock_pa:totPA,valeur_vente_pv1:totPV}).eq('id',c.id);
-            showToast('✅ Article ajouté !');
-            siAdd.value=''; artListAdd.innerHTML='';
-            buildLignesEdit();
+            const r=await db.rpc('my_consignation_edit_line',{p_id:c.id,p_line:null,p_article:a.id,p_qty:1,p_pv:a.prix_vente||0});
+            await refreshConsigEdit(r,'✅ Article ajouté !');
           };
           artListAdd.appendChild(btn);
         });
@@ -8510,9 +8377,9 @@ function renderConsignation() {
     btnDelete.onclick=async()=>{
       if(!confirm('Supprimer définitivement cette consignation ? Cette action est irréversible.'))return;
       try {
-        await db.from('consignation_paiements').delete().eq('consignation_id',c.id);
-        await db.from('consignation_lignes').delete().eq('consignation_id',c.id);
-        await db.from('consignations').delete().eq('id',c.id);
+        const r=await db.rpc('my_consignation_delete',{p_id:c.id});
+        if(r.error) throw r.error;
+        for(const x of r.data.stocks||[]) state.articles=state.articles.map(a=>a.id===x.id?{...a,stock:x.stock}:a);
         showToast('🗑️ Consignation supprimée');
         await loadConsignations(); vue='liste'; buildUI();
       } catch(e){showToast('❌ Erreur: '+(e.message||e));}

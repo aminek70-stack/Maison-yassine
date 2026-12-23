@@ -184,6 +184,14 @@ function isTransp(f){ return f.statut==='En attente' && f.mode_paiement==='trans
 function isPerdu(f){ return f.statut==='En attente' && f.mode_paiement==='transporteur' && f.transporteur_probleme==='Perdu'; }
 function isCredit(f){ return f.statut==='En attente' && f.mode_paiement==='credit'; }
 function compteCA(f){ return !f.exclu_calcul && (f.statut==='Payée' || (f.statut==='En attente' && f.mode_paiement==='transporteur' && f.transporteur_probleme!=='Perdu')); }
+function actifFinancier(f){return !f.exclu_calcul && f.statut!=='Annulée';}
+function encaisse(F){return actifFinancier(F)&&F.statut==='Payée';}
+function creanceActive(f){return actifFinancier(f)&&isCredit(f);}
+function chezTransporteur(f){return actifFinancier(f)&&isTransp(f)&&!aRamasser(f);}
+function totalEncaisseMois(factures,m,y){
+ return factures.filter(f=>{if(!encaisse(f))return false;const d=new Date(f.date_paiement||f.created_at);return d.getMonth()===m&&d.getFullYear()===y;}).reduce((sum,f)=>sum+Number(f.total_ht||0),0);
+}
+
 function aRamasser(f){ return f.livraison_statut==='A ramasser' && f.statut!=='Annulée'; }
 function texteTransporteur(f){
   const l=[]; l.push((f.client_nom||'').trim());
@@ -247,7 +255,7 @@ function joursDepuis(d){ return Math.max(0, Math.floor((Date.now()-new Date(d).g
 function transpEnAttente(){
   const map={};
   TRANSPORTEURS.forEach(n=>{ map[n]={nom:n,factures:[],total:0}; });
-  state.factures.filter(f=>isTransp(f)&&!aRamasser(f)).forEach(f=>{
+  state.factures.filter(chezTransporteur).forEach(f=>{
     const n=f.transporteur||'(transporteur non précisé)';
     if(!map[n]) map[n]={nom:n,factures:[],total:0};
     map[n].factures.push(f); map[n].total+=facMontant(f);
@@ -960,8 +968,9 @@ function renderDashboard() {
     h('div',{style:{background:'#fff',borderRadius:'16px',border:'1px solid rgba(0,0,0,0.06)',boxShadow:'0 2px 14px rgba(93,21,53,0.06)',padding:'12px 14px',marginBottom:'10px'}},
       h('p',{style:{margin:'0 0 10px',fontSize:'11px',fontWeight:700,color:C.accent,textTransform:'uppercase'}},'📈 Ventes du mois'),
       h('div',{style:{display:'grid',gridTemplateColumns:'repeat(auto-fit,minmax(130px,1fr))',gap:'8px'}},
-        kpi('trending-up','CA Encaissé',CA.toFixed(2)+' DH','#0f6e56','Tickets payés'),
-        kpi('receipt','Nb Tickets',String(facsMois.length),C.accent,payees.length+' payés'),
+        kpi('trending-up','CA retenu',CA.toFixed(2)+' DH','#0f6e56','Payés + transporteur non perdu'),
+        kpi('wallet','CA réellement encaissé',totalEncaisseMois(state.factures,curMonth,curYear).toFixed(2)+' DH','#0f6e56','Tickets réglés ce mois, hors frais'),
+        kpi('receipt','Tickets actifs',String(facsMois.filter(actifFinancier).length),C.accent,facsMois.filter(encaisse).length+' payés'),
         kpi('shopping-cart','Articles vendus',String(nbArts),'#185fa5','Quantité totale'),
         kpi('wallet','Panier moyen',panier.toFixed(2)+' DH','#ba7517','Par facture')
       )
@@ -996,8 +1005,8 @@ function renderArticles() {
         h('td',{style:{padding:'9px 12px',fontFamily:'monospace',fontSize:'11px',color:C.blue,fontWeight:700}},a.ref),
         h('td',{style:{padding:'9px 12px',fontWeight:600}},a.nom),
         h('td',{style:{padding:'9px 12px'}},badge(a.categorie||'—')),
-        h('td',{style:{padding:'9px 12px',fontWeight:700,color:'#7c3aed'}},cat?cat.pv1.toFixed(2)+' DH':'—'),
-        h('td',{style:{padding:'9px 12px',fontWeight:700,color:'#c2410c'}},cat?cat.pv2.toFixed(2)+' DH':'—'),
+        h('td',{style:{padding:'9px 12px',fontWeight:700,color:'#7c3aed'}},(a.pv4??cat?.pv1)!=null?Number(a.pv4??cat?.pv1).toFixed(2)+' DH':'—'),
+        h('td',{style:{padding:'9px 12px',fontWeight:700,color:'#c2410c'}},(a.pv3??cat?.pv2)!=null?Number(a.pv3??cat?.pv2).toFixed(2)+' DH':'—'),
         h('td',{style:{padding:'9px 12px'}},a.stock+' '+a.unite),
         h('td',{style:{padding:'9px 12px'}},badge(a.stock===0?'Rupture':a.stock<2?'Faible':'OK',a.stock===0?'red':a.stock<2?'amber':'green')),
         h('td',{style:{padding:'9px 12px'}},
@@ -1348,8 +1357,8 @@ function renderStock() {
               h('td',{style:{padding:'9px 12px',fontWeight:600}},a.nom),
               h('td',{style:{padding:'9px 12px',fontWeight:700,color:a.stock===0?C.accent:a.stock<2?C.amber:C.teal}},String(a.stock)),
               h('td',{style:{padding:'9px 12px',color:C.muted}},a.unite),
-              h('td',{style:{padding:'9px 12px',color:'#7c3aed',fontWeight:600}},cat?cat.pv1.toFixed(2)+' DH':'-'),
-              h('td',{style:{padding:'9px 12px',color:'#c2410c',fontWeight:600}},a.prix_vente?a.prix_vente.toFixed(2)+' DH':'-'),
+              h('td',{style:{padding:'9px 12px',color:'#7c3aed',fontWeight:600}},(a.pv4??cat?.pv1)!=null?Number(a.pv4??cat?.pv1).toFixed(2)+' DH':'-'),
+              h('td',{style:{padding:'9px 12px',color:'#c2410c',fontWeight:600}},(a.pv3??a.prix_vente)?Number(a.pv3??a.prix_vente).toFixed(2)+' DH':'-'),
                     h('td',{style:{padding:'9px 12px'}},badge(a.stock===0?'Rupture':a.stock<2?'Faible':'OK',a.stock===0?'red':a.stock<2?'amber':'green'))
             );
           }))
@@ -1514,7 +1523,7 @@ function renderTickets() {
 
     // Raccourcis : transporteur / créances
     {
-      const dueT=state.factures.filter(isTransp), dueC=state.factures.filter(isCredit);
+      const dueT=state.factures.filter(chezTransporteur), dueC=state.factures.filter(creanceActive);
       const sumT=dueT.reduce((s,f)=>s+facMontant(f),0), sumC=dueC.reduce((s,f)=>s+facMontant(f),0);
       const rowB=document.createElement('div');
       rowB.style.cssText='display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:14px';
@@ -1772,7 +1781,7 @@ function renderTickets() {
     const back=document.createElement('button');
     back.style.cssText='width:100%;background:#f8f7f4;color:#5d1535;border:2px solid #5d1535;border-radius:10px;padding:12px;font-size:14px;font-weight:700;cursor:pointer;margin-bottom:12px';
     back.textContent='← Retour à mes tickets'; back.onclick=showListe; wrap.appendChild(back);
-    const dus=state.factures.filter(isCredit);
+    const dus=state.factures.filter(creanceActive);
     const total=dus.reduce((s,f)=>s+facMontant(f),0);
     const top=document.createElement('div');
     top.style.cssText='background:#5d1535;border-radius:12px;padding:16px;margin-bottom:14px;color:#fff';
@@ -3377,7 +3386,7 @@ function renderRapport() {
 
       // KPIs
       wrap.appendChild(h('div',{style:{display:'grid',gridTemplateColumns:'1fr 1fr',gap:'8px',marginBottom:'12px'}},
-        kpi('trending-up','CA Encaissé',CA.toFixed(2)+' DH','#0f6e56','Tickets payés'),
+        kpi('trending-up','CA retenu',CA.toFixed(2)+' DH','#0f6e56','Payés + transporteur non perdu'),
         kpi('receipt','Nb Tickets',facs.length,'#ec4899',payees.length+' payés'),
         kpi('shopping-cart','Articles vendus',String(nbArts),'#185fa5','Quantité totale'),
         kpi('wallet','Panier moyen',panier.toFixed(2)+' DH','#ba7517','Par facture'),
@@ -3900,7 +3909,7 @@ function renderCharges() {
 
     // KPIs
     wrap.appendChild(h('div',{style:{display:'grid',gridTemplateColumns:'1fr 1fr 1fr',gap:'8px',marginBottom:'14px'}},
-      kpi('trending-up','CA Encaissé',CA.toFixed(2)+' DH','#0f6e56','Ventes payées'),
+      kpi('trending-up','CA retenu',CA.toFixed(2)+' DH','#0f6e56','Selon règle CA du rapport'),
       kpi('minus','Total Charges',totalCharges.toFixed(2)+' DH','#ec4899',chargeMois.length+' charges'),
       kpi('calculator','Résultat Net',(resultatNet>=0?'+':'')+resultatNet.toFixed(2)+' DH',resColor,'CA - Charges')
     ));
@@ -4183,11 +4192,13 @@ function renderConsignation() {
   let consignataires = [];
 
   async function loadConsignations() {
-    const [cs, cns] = await Promise.all([
+    const [cs, cns, balances] = await Promise.all([
       db.from('consignations').select('*').order('created_at',{ascending:false}),
-      db.from('consignataires').select('*').order('nom')
+      db.from('consignataires').select('*').order('nom'),db.rpc('my_consignation_balances')
     ]);
-    consignations = cs.data||[];
+    if(cs.error||cns.error||balances.error){showToast("❌ Consignations non chargées");return;}
+    const byId=new Map((balances.data||[]).map(b=>[b.id,b]));
+    consignations = (cs.data||[]).map(c=>({...c,balance:byId.get(c.id)}));
     consignataires = cns.data||[];
     buildUI();
   }
@@ -4213,9 +4224,9 @@ function renderConsignation() {
     ));
 
     // Résumé global
-    const totalPV1 = consignations.reduce((s,c)=>s+(c.valeur_vente_pv1||0),0);
+    const totalPV1 = consignations.reduce((s,c)=>s+Number(c.balance?.net_due??c.valeur_vente_pv1??0),0);
     const totalEnc = consignations.reduce((s,c)=>s+(c.total_encaisse||0),0);
-    const totalReste = totalPV1 - totalEnc;
+    const totalReste = consignations.reduce((s,c)=>s+Number(c.balance?.remaining??Math.max(0,(c.valeur_vente_pv1||0)-(c.total_encaisse||0))),0);
 
     const resumeGrid = h('div',{style:{display:'grid',gridTemplateColumns:'repeat(auto-fill,minmax(170px,1fr))',gap:'10px',marginBottom:'18px'}});
     [
@@ -4240,7 +4251,7 @@ function renderConsignation() {
     }
 
     consignations.forEach(c=>{
-      const reste = (c.valeur_vente_pv1||0) - (c.total_encaisse||0);
+      const reste = Number(c.balance?.remaining??Math.max(0,(c.valeur_vente_pv1||0)-(c.total_encaisse||0)));
       const statutColor = c.statut==='clôturée'?'#10b981':c.statut==='partiellement réglée'?'#f59e0b':'#ec4899';
       const card = h('div',{style:{background:C.card,border:'1px solid '+C.border,borderRadius:'14px',padding:'14px 16px',marginBottom:'10px',cursor:'pointer'}});
       card.onclick = async()=>{
@@ -4261,7 +4272,7 @@ function renderConsignation() {
       card.appendChild(h('div',{style:{display:'grid',gridTemplateColumns:'1fr 1fr 1fr',gap:'8px'}},
         h('div',{},
           h('p',{style:{margin:'0 0 2px',fontSize:'10px',color:C.muted,fontWeight:600}},'VALEUR À RÉCUPÉRER'),
-          h('p',{style:{margin:0,fontWeight:700,color:'#f59e0b'}},(c.valeur_vente_pv1||0).toFixed(2)+' DH')
+          h('p',{style:{margin:0,fontWeight:700,color:'#f59e0b'}},Number(c.balance?.net_due??c.valeur_vente_pv1??0).toFixed(2)+' DH')
         ),
         h('div',{},
           h('p',{style:{margin:'0 0 2px',fontSize:'10px',color:C.muted,fontWeight:600}},'ENCAISSÉ'),
@@ -4404,45 +4415,9 @@ function renderConsignation() {
 
       btnSave.disabled=true; btnSave.textContent='Enregistrement...';
       try {
-        // Créer consignataire
-        const {data:cData,error:cErr} = await db.from('consignataires').insert({nom:consigNom.trim(),telephone:consigTel.trim()}).select().single();
-        if(cErr) throw cErr;
-
-        const totPV = lignes.reduce((s,l)=>s+l.qte_sortie*l.pv1,0);
-        const num = 'CONS-'+Date.now().toString().slice(-6);
-
-        // Créer consignation
-        const {data:consData,error:consErr} = await db.from('consignations').insert({
-          numero:num, consignataire_id:cData.id, consignataire_nom:consigNom.trim(),
-          date_sortie:new Date().toISOString().split('T')[0],
-          statut:'ouverte', valeur_vente_pv1:totPV, total_encaisse:0
-        }).select().single();
-        if(consErr) throw consErr;
-
-        // Insérer lignes
-        const lignesClean = lignes.map(l=>({
-          consignation_id: consData.id,
-          article_id: l.article_id,
-          designation: l.designation,
-          code_article: l.code_article,
-          qte_sortie: l.qte_sortie,
-          qte_vendue: 0,
-          qte_retournee: 0,
-          pv1: l.pv1
-        }));
-        const {error:lignesErr} = await db.from('consignation_lignes').insert(lignesClean);
-        if(lignesErr) throw lignesErr;
-
-        // Déduire stock
-        for(const l of lignes){
-          const art = state.articles.find(a=>a.id===l.article_id);
-          if(art){
-            const newStock = Math.max(0,(art.stock||0)-l.qte_sortie);
-            await db.from('articles').update({stock:newStock}).eq('id',art.id);
-            state.articles = state.articles.map(a=>a.id===art.id?{...a,stock:newStock}:a);
-          }
-        }
-
+        const res=await db.rpc('my_consignation_create',{p_numero:'CONS-'+Date.now().toString().slice(-6),p_nom:consigNom.trim(),p_tel:consigTel.trim(),p_date:new Date().toISOString().split('T')[0],p_lines:lignes.map(l=>({article_id:l.article_id,qte_sortie:l.qte_sortie,pv1:l.pv1}))});
+        if(res.error) throw res.error;
+        for(const x of res.data.stocks||[]) state.articles=state.articles.map(a=>a.id===x.id?{...a,stock:x.stock}:a);
         showToast('✅ Consignation créée ! Stock déduit.');
         await loadConsignations();
         vue='liste'; buildUI();
@@ -4462,9 +4437,9 @@ function renderConsignation() {
 
     const lignes = c.lignes||[];
     const paiements = c.paiements||[];
-    const totalPV1 = c.valeur_vente_pv1||0;
+    const totalPV1 = Math.max(0,Number(c.valeur_vente_pv1||0)-lignes.reduce((s,l)=>s+Number(l.qte_retournee||0)*Number(l.pv1||0),0)-paiements.reduce((s,p)=>s+Number(p.remise||0),0));
     const totalEnc = paiements.reduce((s,p)=>s+(p.montant_recu||0),0);
-    const reste = totalPV1 - totalEnc;
+    const reste = Math.max(0,totalPV1 - totalEnc);
 
     const detail = h('div',{});
 
@@ -4543,40 +4518,82 @@ function renderConsignation() {
 
     // Formulaire nouveau paiement (si pas clôturée)
     if(c.statut!=='clôturée'){
-      let artVendus=''; let mPV1=0; let mRecu=0; let notes='';
+      let artVendus=''; let mPV1=0; let mRecu=0; let notes=''; let recuTouched=false;
+      const sel={}; // ligne.id -> quantité vendue dans CE règlement
+      const resteL=l=>(l.qte_sortie||0)-(l.qte_vendue||0)-(l.qte_retournee||0);
+      const refDe=l=>{ const a=state.articles.find(x=>x.id===l.article_id); return a?(a.ref||''):''; };
 
       const formPay = h('div',{style:{background:C.card,border:'2px solid '+C.accent,borderRadius:'14px',padding:'14px',marginBottom:'14px'}});
-      formPay.appendChild(h('p',{style:{margin:'0 0 10px',fontWeight:700,color:C.accent}},'➕ Enregistrer un paiement'));
+      formPay.appendChild(h('p',{style:{margin:'0 0 10px',fontWeight:700,color:C.accent}},'➕ Enregistrer un paiement (articles vendus)'));
 
-      const grid = h('div',{style:{display:'grid',gridTemplateColumns:'1fr 1fr',gap:'10px',marginBottom:'10px'}});
-      const inpArt=h('input',{type:'text',placeholder:'Articles vendus (ex: Body×3, Pyjama×1)',style:{...inp}});
-      inpArt.oninput=e=>{artVendus=e.target.value;};
-      const inpPV1=h('input',{type:'number',placeholder:'Montant PV1 (DH)',style:{...inp}});
-      inpPV1.oninput=e=>{mPV1=parseFloat(e.target.value)||0;};
+      // Champ scan
+      const scanBox=h('div',{style:{background:'#f0fdf4',border:'1px solid #86efac',borderRadius:'10px',padding:'10px',marginBottom:'10px'}});
+      scanBox.appendChild(h('label',{style:{display:'block',fontSize:'11px',fontWeight:700,color:'#166534',marginBottom:'3px'}},'📷 Scanner un article vendu'));
+      const scanInp=h('input',{type:'text',placeholder:'Clique ici puis scanne le code…',autocomplete:'off',style:{width:'100%',padding:'10px 12px',border:'2px solid #22c55e',borderRadius:'8px',fontSize:'15px',outline:'none',background:'#fff',boxSizing:'border-box'}});
+      scanInp.setAttribute('autocapitalize','off'); scanInp.setAttribute('autocorrect','off'); scanInp.spellcheck=false;
+      const scanMsg=h('div',{style:{fontSize:'12px',marginTop:'6px',minHeight:'16px',fontWeight:600}});
+      scanBox.appendChild(scanInp); scanBox.appendChild(scanMsg);
+      formPay.appendChild(scanBox);
+
+      const rowsDiv=h('div',{style:{marginBottom:'10px'}});
+      formPay.appendChild(rowsDiv);
+
+      const inpPV1=h('input',{type:'number',readOnly:true,placeholder:'Montant PV1 (DH)',style:{...inp,background:'#f3f4f6',fontWeight:700}});
       const inpRecu=h('input',{type:'number',placeholder:'Montant reçu (DH)',style:{...inp}});
-      inpRecu.oninput=e=>{mRecu=parseFloat(e.target.value)||0;};
+      inpRecu.oninput=e=>{recuTouched=true; mRecu=parseFloat(e.target.value)||0;};
       const inpNotes=h('input',{type:'text',placeholder:'Notes',style:{...inp}});
       inpNotes.oninput=e=>{notes=e.target.value;};
 
-      grid.appendChild(inpArt); grid.appendChild(inpPV1);
-      grid.appendChild(inpRecu); grid.appendChild(inpNotes);
+      function recalc(){
+        let tot=0; const parts=[];
+        lignes.forEach(l=>{ const q=sel[l.id]||0; if(q>0){ tot+=q*(l.pv1||0); parts.push((refDe(l)||l.designation)+'×'+q); } });
+        mPV1=+tot.toFixed(2); artVendus=parts.join(', ');
+        inpPV1.value=mPV1?mPV1:'';
+        if(!recuTouched){ mRecu=mPV1; inpRecu.value=mPV1?mPV1:''; }
+      }
+      function renderRows(){
+        rowsDiv.innerHTML='';
+        lignes.filter(l=>resteL(l)>0).forEach(l=>{
+          const q=sel[l.id]||0, max=resteL(l);
+          const minus=h('button',{type:'button',style:{width:'30px',height:'30px',border:'1px solid '+C.border,borderRadius:'8px',background:'#fff',cursor:'pointer',fontSize:'16px'},onclick:()=>{ sel[l.id]=Math.max(0,(sel[l.id]||0)-1); renderRows(); }},'−');
+          const plus=h('button',{type:'button',style:{width:'30px',height:'30px',border:'1px solid '+C.border,borderRadius:'8px',background:'#fff',cursor:'pointer',fontSize:'16px'},onclick:()=>{ if((sel[l.id]||0)<max){ sel[l.id]=(sel[l.id]||0)+1; renderRows(); } }},'+');
+          rowsDiv.appendChild(h('div',{style:{display:'flex',alignItems:'center',gap:'8px',padding:'6px 0',borderTop:'1px solid '+C.border,background:q>0?'#f0fdf4':'transparent'}},
+            h('div',{style:{flex:1,fontSize:'13px'}},
+              h('div',{style:{fontWeight:600}},l.designation||''),
+              h('div',{style:{fontSize:'11px',color:C.muted}},(refDe(l)?refDe(l)+' · ':'')+'reste '+max+' · PV1 '+(l.pv1||0).toFixed(2)+' DH')),
+            minus, h('div',{style:{minWidth:'26px',textAlign:'center',fontWeight:800}},String(q)), plus));
+        });
+        if(!rowsDiv.children.length) rowsDiv.appendChild(h('p',{style:{color:C.muted,fontSize:'13px',margin:0}},'Plus aucun article restant à vendre.'));
+        recalc();
+      }
+      scanInp.addEventListener('keydown',e=>{
+        if(e.key!=='Enter'&&e.key!=='Tab') return;
+        e.preventDefault();
+        const code=scanInp.value.trim().toLowerCase().replace(/\s+/g,''); scanInp.value='';
+        if(!code) return;
+        const l=lignes.find(x=>refDe(x).toLowerCase().replace(/\s+/g,'')===code);
+        if(!l){ bip(false); scanMsg.style.color='#c0392b'; scanMsg.textContent='✗ Code absent de cette consignation : '+code; scanInp.focus(); return; }
+        if((sel[l.id]||0)>=resteL(l)){ bip(false); scanMsg.style.color='#b45309'; scanMsg.textContent='⚠ '+l.designation+' : tout est déjà compté ('+resteL(l)+')'; scanInp.focus(); return; }
+        sel[l.id]=(sel[l.id]||0)+1; bip(true);
+        scanMsg.style.color='#166534'; scanMsg.textContent='✓ '+l.designation+' — qté '+sel[l.id]+' · '+(l.pv1||0).toFixed(2)+' DH';
+        renderRows(); scanInp.focus();
+      });
+
+      const grid = h('div',{style:{display:'grid',gridTemplateColumns:'1fr 1fr',gap:'10px',marginBottom:'10px'}});
+      grid.appendChild(inpPV1); grid.appendChild(inpRecu); grid.appendChild(inpNotes);
       formPay.appendChild(grid);
+      renderRows();
 
       const btnPay=h('button',{type:'button',style:{background:C.accent,color:'#fff',border:'none',borderRadius:'10px',padding:'10px 20px',cursor:'pointer',fontSize:'13px',fontWeight:700,width:'100%'}},
         '💳 Enregistrer le paiement'
       );
       btnPay.onclick=async()=>{
+        if(mPV1<=0){showToast('⚠️ Scanne ou ajoute au moins un article vendu');return;}
         if(mRecu<=0){showToast('⚠️ Montant reçu requis');return;}
         btnPay.disabled=true;
         try {
-          const remise = Math.max(0,mPV1-mRecu);
-          await db.from('consignation_paiements').insert({
-            consignation_id:c.id, date_paiement:new Date().toISOString().split('T')[0],
-            articles_vendus:artVendus, montant_pv1:mPV1, montant_recu:mRecu, remise, notes
-          });
-          const newEnc = totalEnc+mRecu;
-          const newStatut = newEnc>=totalPV1?'clôturée':newEnc>0?'partiellement réglée':'ouverte';
-          await db.from('consignations').update({total_encaisse:newEnc,statut:newStatut}).eq('id',c.id);
+          const p=await db.rpc('my_consignation_payment',{p_id:c.id,p_lines:lignes.filter(l=>(sel[l.id]||0)>0).map(l=>({id:l.id,qty:sel[l.id]})),p_received:mRecu,p_notes:notes});
+          if(p.error) throw p.error;
           showToast('✅ Paiement enregistré !');
 
           // Recharger
@@ -4599,21 +4616,9 @@ function renderConsignation() {
       btnRetour.onclick=async()=>{
         if(!confirm('Clôturer cette consignation ? Les invendus seront remis en stock.'))return;
         try {
-          for(const l of lignes){
-            const vendu=l.qte_vendue||0;
-            const retourne=l.qte_retournee||0;
-            const invendu=(l.qte_sortie||0)-vendu-retourne;
-            if(invendu>0){
-              const art=state.articles.find(a=>a.id===l.article_id);
-              if(art){
-                const newStock=(art.stock||0)+invendu;
-                await db.from('articles').update({stock:newStock}).eq('id',art.id);
-                state.articles=state.articles.map(a=>a.id===art.id?{...a,stock:newStock}:a);
-                await db.from('consignation_lignes').update({qte_retournee:retourne+invendu}).eq('id',l.id);
-              }
-            }
-          }
-          await db.from('consignations').update({statut:'clôturée'}).eq('id',c.id);
+          const r=await db.rpc('my_consignation_close',{p_id:c.id});
+          if(r.error) throw r.error;
+          for(const x of r.data.stocks||[]) state.articles=state.articles.map(a=>a.id===x.id?{...a,stock:x.stock}:a);
           showToast('✅ Clôturée ! Invendus remis en stock.');
           await loadConsignations(); vue='liste'; buildUI();
         } catch(e){showToast('❌ Erreur: '+(e.message||e));}
@@ -4641,6 +4646,13 @@ function renderConsignation() {
       }
     };
     
+    async function refreshConsigEdit(r,msg){
+      if(r.error){showToast('❌ Erreur : '+r.error.message);return;}
+      for(const x of r.data.stocks||[]) state.articles=state.articles.map(a=>a.id===x.id?{...a,stock:x.stock}:a);
+      const [record,ls,ps]=await Promise.all([db.from('consignations').select('*').eq('id',c.id).single(),db.from('consignation_lignes').select('*').eq('consignation_id',c.id),db.from('consignation_paiements').select('*').eq('consignation_id',c.id)]);
+      if(record.error||ls.error||ps.error){showToast('⚠ Modification enregistrée, recharge la page');return;}
+      consignationActive={...record.data,lignes:ls.data||[],paiements:ps.data||[]}; showToast(msg); buildUI();
+    }
     function buildEditForm(){
       editForm.innerHTML='';
       editForm.appendChild(h('p',{style:{margin:'0 0 12px',fontWeight:700,color:C.accent}},'✏️ Modifier la consignation'));
@@ -4662,6 +4674,7 @@ function renderConsignation() {
       };
       editForm.appendChild(btnSaveNom);
       
+      if(c.statut==='clôturée') return;
       // Articles existants
       editForm.appendChild(h('p',{style:{margin:'0 0 8px',fontWeight:600,fontSize:'13px'}},'📋 Articles existants'));
       
@@ -4681,12 +4694,8 @@ function renderConsignation() {
           );
           btnSaveQ.onclick=async()=>{
             const newQte=Math.max(1,parseInt(qInp.value)||1);
-            await db.from('consignation_lignes').update({qte_sortie:newQte}).eq('id',l.id);
-            l.qte_sortie=newQte;
-            // Recalculer totaux
-            const totPV=c.lignes.reduce((s,x)=>s+x.qte_sortie*x.pv1,0);
-            await db.from('consignations').update({valeur_vente_pv1:totPV}).eq('id',c.id);
-            showToast('✅ Quantité mise à jour !');
+            const r=await db.rpc('my_consignation_edit_line',{p_id:c.id,p_line:l.id,p_article:null,p_qty:newQte,p_pv:null});
+            await refreshConsigEdit(r,'✅ Quantité mise à jour !');
           };
           row.appendChild(btnSaveQ);
           
@@ -4695,12 +4704,8 @@ function renderConsignation() {
           );
           btnDel.onclick=async()=>{
             if(!confirm('Supprimer cet article de la consignation ?'))return;
-            await db.from('consignation_lignes').delete().eq('id',l.id);
-            c.lignes=c.lignes.filter(x=>x.id!==l.id);
-            const totPV=c.lignes.reduce((s,x)=>s+x.qte_sortie*x.pv1,0);
-            await db.from('consignations').update({valeur_vente_pv1:totPV}).eq('id',c.id);
-            showToast('🗑️ Article supprimé');
-            buildLignesEdit();
+            const r=await db.rpc('my_consignation_edit_line',{p_id:c.id,p_line:l.id,p_article:null,p_qty:0,p_pv:null});
+            await refreshConsigEdit(r,'🗑️ Article supprimé');
           };
           row.appendChild(btnDel);
           lignesWrap2.appendChild(row);
@@ -4726,24 +4731,8 @@ function renderConsignation() {
           const btn=h('button',{type:'button',style:{display:'block',width:'100%',textAlign:'left',background:C.bg,border:'1px solid '+C.border,borderRadius:'8px',padding:'6px 10px',cursor:'pointer',marginBottom:'4px',fontSize:'12px'}});
           btn.textContent=(a.ref||'')+(a.ref?' — ':'')+a.nom+' | PV:'+(a.prix_vente||0);
           btn.onclick=async()=>{
-            const newLigne={
-              consignation_id:c.id,
-              article_id:a.id,
-              designation:a.nom,
-              code_article:a.ref||'',
-              qte_sortie:1,
-              qte_vendue:0,
-              qte_retournee:0,
-              pv1:a.prix_vente||0
-            };
-            const {data:nl,error:nlErr}=await db.from('consignation_lignes').insert(newLigne).select().single();
-            if(nlErr){showToast('❌ Erreur: '+nlErr.message);return;}
-            c.lignes.push(nl);
-            const totPV=c.lignes.reduce((s,x)=>s+x.qte_sortie*x.pv1,0);
-            await db.from('consignations').update({valeur_vente_pv1:totPV}).eq('id',c.id);
-            showToast('✅ Article ajouté !');
-            siAdd.value=''; artListAdd.innerHTML='';
-            buildLignesEdit();
+            const r=await db.rpc('my_consignation_edit_line',{p_id:c.id,p_line:null,p_article:a.id,p_qty:1,p_pv:a.prix_vente||0});
+            await refreshConsigEdit(r,'✅ Article ajouté !');
           };
           artListAdd.appendChild(btn);
         });
@@ -4760,9 +4749,9 @@ function renderConsignation() {
     btnDelete.onclick=async()=>{
       if(!confirm('Supprimer définitivement cette consignation ? Cette action est irréversible.'))return;
       try {
-        await db.from('consignation_paiements').delete().eq('consignation_id',c.id);
-        await db.from('consignation_lignes').delete().eq('consignation_id',c.id);
-        await db.from('consignations').delete().eq('id',c.id);
+        const r=await db.rpc('my_consignation_delete',{p_id:c.id});
+        if(r.error) throw r.error;
+        for(const x of r.data.stocks||[]) state.articles=state.articles.map(a=>a.id===x.id?{...a,stock:x.stock}:a);
         showToast('🗑️ Consignation supprimée');
         await loadConsignations(); vue='liste'; buildUI();
       } catch(e){showToast('❌ Erreur: '+(e.message||e));}

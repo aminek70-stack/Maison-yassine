@@ -1,0 +1,45 @@
+import {PGlite} from '@electric-sql/pglite';import fs from 'node:fs/promises';import assert from 'node:assert/strict';
+const db=new PGlite();await db.waitReady;
+const uu=n=>'00000000-0000-4000-8000-'+String(n).padStart(12,'0');
+const O=uu(1),S=uu(2),EO=uu(3),ES=uu(4),A=uu(5),B=uu(6);
+const q=(s,p=[])=>db.query(s,p),rows=async(s,p=[])=>(await q(s,p)).rows;
+async function as(role,sub=''){await db.exec('reset role');await q("select set_config('request.jwt.claim.sub',$1,false)",[sub]);await db.exec('set role '+role)}
+const rpc=async(n,params)=>(await rows('select public.'+n+'('+params.map((v,i)=>'$'+(i+1)+'::'+v[0]).join(',')+') r',params.map(v=>v[1])))[0].r;
+const inv=counts=>rpc('my_apply_inventory',[['jsonb',JSON.stringify(counts)],['boolean',false]]);
+const create=(num,lines)=>rpc('my_consignation_create',[['text',num],['text','TEST'],['text',''],['date','2026-12-23'],['jsonb',JSON.stringify(lines)]]);
+const close=id=>rpc('my_consignation_close',[['uuid',id]]);
+const pay=(id,line,qty,received)=>rpc('my_consignation_payment',[['uuid',id],['jsonb',JSON.stringify([{id:line,qty}])],['numeric',received],['text','TEST']]);
+const stock=async id=>(await rows('select stock from public.articles where id=$1',[id]))[0].stock;
+const bad=async(fn,code)=>{let rejected=false;try{await fn()}catch(e){rejected=true;assert.equal(e.code,code,e.message)}assert(rejected)};
+let n=0;const pass=s=>{n++;console.log('PASS',s)};
+try{
+ for(const f of ['fixture-schema.sql','policy-lab.sql','client-integration.sql','ticket-transaction.sql','ticket-lifecycle.sql','inventory-consignment.sql','consignment-edit.sql','import-transaction.sql'])await db.exec(await fs.readFile(new URL(f,import.meta.url),'utf8'));
+ await q('insert into auth.users(id) values($1),($2)',[O,S]);await q("insert into public.employes(id,nom,email,role,auth_user_id) values($1,'Owner','o@example.invalid','admin',$2),($3,'Staff','s@example.invalid','employe',$4)",[EO,O,ES,S]);
+ await q("insert into public.articles(id,ref,nom,stock,prix_achat,cmup,prix_vente) values($1,'A','A',10,30,30,50),($2,'B','B',4,40,40,70)",[A,B]);
+ await as('authenticated',S);await bad(()=>inv([{id:A,expected:10,count:8}]),'42501');pass('inventory restricted to owner');
+ await as('authenticated',O);const i=await inv([{id:A,expected:10,count:8},{id:B,expected:4,count:6}]);assert.equal(i.stocks.length,2);assert.equal(i.mouvements.length,2);assert.equal(await stock(A),8);assert.equal(await stock(B),6);pass('inventory atomic correction and movement');
+ await bad(()=>inv([{id:A,expected:8,count:7},{id:B,expected:999,count:5}]),'40001');assert.equal(await stock(A),8);assert.equal(await stock(B),6);pass('stale stock rolls back whole inventory');
+ await as('authenticated',S);const cs=await create('C-1',[{article_id:A,qte_sortie:2,pv1:50},{article_id:B,qte_sortie:1,pv1:70}]);assert.equal(await stock(A),6);assert.equal(await stock(B),5);assert(!('prix_achat' in cs.stocks[0]));pass('consignment create and stock, no private cost');
+ await bad(()=>create('C-BAD',[{article_id:A,qte_sortie:1,pv1:50},{article_id:B,qte_sortie:100,pv1:70}]),'22023');assert.equal(await stock(A),6);assert.equal((await rows("select id from public.consignations where numero='C-BAD'")).length,0);pass('insufficient stock rolls back consignment');
+ const line=(await rows('select id from public.consignation_lignes where consignation_id=$1 and article_id=$2',[cs.id,A]))[0].id;
+ await bad(()=>pay(cs.id,line,3,100),'22023');assert.equal((await rows('select qte_vendue from public.consignation_lignes where id=$1',[line]))[0].qte_vendue,0);pass('cannot sell more than assigned');
+ await pay(cs.id,line,1,40);const bal=(await rows('select * from public.my_consignation_balances() where id=$1',[cs.id]))[0];assert.equal(Number(bal.remaining),120);pass('payment tracks sold units and discount');
+ await close(cs.id);assert.equal(await stock(A),7);assert.equal(await stock(B),6);const after=(await rows('select * from public.my_consignation_balances() where id=$1',[cs.id]))[0];assert.equal(Number(after.remaining),0);pass('return unsold items and remove phantom debt');
+ await close(cs.id);assert.equal(await stock(A),7);assert.equal(await stock(B),6);pass('repeated close does not restore stock twice');
+ await as('authenticated',S);const ed=await create('C-EDIT',[{article_id:A,qte_sortie:1,pv1:50}]);assert.equal(await stock(A),6);
+ const el=(await rows('select id from public.consignation_lignes where consignation_id=$1',[ed.id]))[0].id;
+ const edit=(line,article,qty,pv=null)=>rpc('my_consignation_edit_line',[['uuid',ed.id],['uuid',line],['uuid',article],['int',qty],['numeric',pv]]);
+ await edit(el,null,2);assert.equal(await stock(A),5);await edit(el,null,1);assert.equal(await stock(A),6);pass('editing quantity adjusts stock both ways');
+ await edit(null,B,1,70);assert.equal(await stock(B),5);const bl=(await rows('select id from public.consignation_lignes where consignation_id=$1 and article_id=$2',[ed.id,B]))[0].id;await edit(bl,null,0);assert.equal(await stock(B),6);pass('adding and removing line adjusts stock');
+ await bad(()=>q('update public.consignation_lignes set qte_sortie=999 where id=$1',[el]),'42501');pass('direct line edits denied');
+ await rpc('my_consignation_delete',[['uuid',ed.id]]);assert.equal(await stock(A),7);assert.equal((await rows('select id from public.consignations where id=$1',[ed.id])).length,0);pass('delete open consignment restores unsold stock');
+ await as('authenticated',O);
+ const imp=(r,mode='ajouter')=>rpc('my_owner_import',[['jsonb',JSON.stringify(r)],['text',mode],['text',' · TEST']]);
+ const im=await imp([{id:A,expected:7,qte:3,cmup:50,pv3:60,pv4:55},{ref:'XLS-NEW',nom:'XLS',qte:5,cmup:20,pv3:40,pv4:35}]);assert.equal(im.updated,1);assert.equal(im.created,1);assert.equal(im.mouvements.length,2);assert.equal(await stock(A),10);assert.equal(Number(im.articles.find(x=>x.id===A).cmup),36);pass('Excel add existing and new, weighted cost and movement');
+ await bad(()=>imp([{id:A,expected:10,qte:1},{id:B,expected:999,qte:1}]),'40001');assert.equal(await stock(A),10);pass('failed Excel batch rolls back all modifications');
+ const rep=await imp([{id:A,expected:10,qte:4,cmup:25}],'remplacer');assert.equal(await stock(A),4);assert.equal(rep.mouvements[0].quantite,6);pass('Excel replace stock, records difference');
+ await as('authenticated',S);await bad(()=>imp([{id:A,expected:4,qte:1}]),'42501');pass('owner batch cannot be called by Siham');
+ const created=await rpc('my_staff_create_article',[['jsonb',JSON.stringify({ref:'STAFF-XLS',nom:'Test',stock:3,prix_achat:10,prix_vente:20})]]);assert(!('prix_achat' in created));assert.equal((await rows('select quantite from public.mouvements_stock where article_id=$1',[created.id]))[0].quantite,3);pass('Siham import initial stock tracked without costs');
+ await as('anon');await bad(()=>close(cs.id),'42501');pass('anonymous cannot close consignment');
+ console.log(JSON.stringify({passed:n,failed:0}));
+}finally{await db.close()}
