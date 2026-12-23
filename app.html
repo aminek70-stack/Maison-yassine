@@ -3447,8 +3447,9 @@ function renderDashboard() {
       h('p',{style:{margin:'0 0 10px',fontSize:'11px',fontWeight:700,color:C.accent,textTransform:'uppercase'}},'📈 Ventes du mois'),
       h('div',{style:{display:'grid',gridTemplateColumns:'repeat(auto-fit,minmax(130px,1fr))',gap:'8px'}},
         kpi('wallet','CA du jour',caJour.toFixed(2)+' DH','#0f6e56',aujourdhui.length+' ticket(s) retenu(s)'),
-        kpi('trending-up','CA retenu',CA.toFixed(2)+' DH','#0f6e56','Payés + transporteur non perdu (hors frais)'),
-        kpi('wallet','CA réellement encaissé',totalEncaisseMois(state.factures,curMonth,curYear).toFixed(2)+' DH','#0f6e56','Tickets réglés ce mois, hors frais'),
+        kpi('trending-up','CA factures retenu',(CA-consigD.ca).toFixed(2)+' DH','#0f6e56','Payés + transporteur non perdu (hors frais)'),
+        kpi('wallet','CA consignations retenu',consigD.ca.toFixed(2)+' DH','#0f6e56','Règle historique des consignations'),
+        kpi('wallet','CA factures encaissé',totalEncaisseMois(state.factures,curMonth,curYear).toFixed(2)+' DH','#0f6e56','Tickets réglés ce mois, hors frais'),
         kpi('receipt','Tickets actifs',String(facsMois.filter(actifFinancier).length),C.accent,facsMois.filter(encaisse).length+' payés'),
         kpi('shopping-cart','Articles vendus',String(nbArts),'#185fa5','Quantité totale'),
         kpi('wallet','Panier moyen',panier.toFixed(2)+' DH','#ba7517','Par facture')
@@ -6674,7 +6675,7 @@ function renderRapport() {
 
       // KPIs
       wrap.appendChild(h('div',{style:{display:'grid',gridTemplateColumns:'1fr 1fr',gap:'8px',marginBottom:'12px'}},
-        kpi('trending-up','CA retenu',CA.toFixed(2)+' DH','#0f6e56','Payés + transporteur non perdu (hors frais)'),
+        kpi('trending-up','CA retenu',CA.toFixed(2)+' DH','#0f6e56','Tickets + consignations (hors frais)'),
         kpi('receipt','Nb Tickets',facs.length,'#ec4899',payees.length+' payés'),
         kpi('shopping-cart','Articles vendus',String(nbArts),'#185fa5','Quantité totale'),
         kpi('wallet','Panier moyen',panier.toFixed(2)+' DH','#ba7517','Par facture'),
