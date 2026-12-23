@@ -13,7 +13,7 @@ const stock=async id=>(await rows('select stock from public.articles where id=$1
 const bad=async(fn,code)=>{let rejected=false;try{await fn()}catch(e){rejected=true;assert.equal(e.code,code,e.message)}assert(rejected)};
 let n=0;const pass=s=>{n++;console.log('PASS',s)};
 try{
- for(const f of ['fixture-schema.sql','policy-lab.sql','client-integration.sql','ticket-transaction.sql','ticket-lifecycle.sql','inventory-consignment.sql','consignment-edit.sql','import-transaction.sql'])await db.exec(await fs.readFile(new URL(f,import.meta.url),'utf8'));
+ for(const f of ['fixture-schema.sql','policy-lab.sql','client-integration.sql','ticket-transaction.sql','ticket-lifecycle.sql','inventory-consignment.sql','consignment-edit.sql','import-transaction.sql','private-rpc.sql'])await db.exec(await fs.readFile(new URL(f,import.meta.url),'utf8'));
  await q('insert into auth.users(id) values($1),($2)',[O,S]);await q("insert into public.employes(id,nom,email,role,auth_user_id) values($1,'Owner','o@example.invalid','admin',$2),($3,'Staff','s@example.invalid','employe',$4)",[EO,O,ES,S]);
  await q("insert into public.articles(id,ref,nom,stock,prix_achat,cmup,prix_vente) values($1,'A','A',10,30,30,50),($2,'B','B',4,40,40,70)",[A,B]);
  await as('authenticated',S);await bad(()=>inv([{id:A,expected:10,count:8}]),'42501');pass('inventory restricted to owner');
