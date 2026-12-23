@@ -1,0 +1,16 @@
+{
+  "name": "maison-yassine-security-lab",
+  "version": "1.0.0",
+  "description": "Laboratoire local Maison Yassine, données synthétiques uniquement",
+  "scripts": {
+    "test": "node test-lab.mjs"
+  },
+  "keywords": [],
+  "author": "",
+  "license": "ISC",
+  "type": "commonjs",
+  "dependencies": {
+    "@electric-sql/pglite": "0.6.4"
+  },
+  "private": true
+}
