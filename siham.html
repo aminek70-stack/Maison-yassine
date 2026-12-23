@@ -183,7 +183,12 @@ function facMontant(f){ return Number(f.total_ttc||f.total_ht)||0; }
 function isTransp(f){ return f.statut==='En attente' && f.mode_paiement==='transporteur' && f.transporteur_probleme!=='Perdu'; }
 function isPerdu(f){ return f.statut==='En attente' && f.mode_paiement==='transporteur' && f.transporteur_probleme==='Perdu'; }
 function isCredit(f){ return f.statut==='En attente' && f.mode_paiement==='credit'; }
-function compteCA(f){ return !f.exclu_calcul && (f.statut==='Payée' || (f.statut==='En attente' && f.mode_paiement==='transporteur' && f.transporteur_probleme!=='Perdu')); }
+// Ventes facturées : reconnaissance au mois de la facture, non au règlement.
+// Une créance valide est incluse dès sa création ; la transition Payée ne change jamais le mois ni le montant du CA.
+function compteCA(f){ return !f.exclu_calcul && (f.statut==='Payée' || (f.statut==='En attente' && (f.mode_paiement==='credit' || (f.mode_paiement==='transporteur' && f.transporteur_probleme!=='Perdu')))); }
+function totalCAFacturesMois(factures,m,y){
+ return factures.filter(f=>{const d=new Date(f.created_at);return compteCA(f)&&d.getMonth()===m&&d.getFullYear()===y;}).reduce((sum,f)=>sum+Number(f.total_ht||0),0);
+}
 function actifFinancier(f){return !f.exclu_calcul && f.statut!=='Annulée';}
 function encaisse(F){return actifFinancier(F)&&F.statut==='Payée';}
 function creanceActive(f){return actifFinancier(f)&&isCredit(f);}
@@ -949,7 +954,7 @@ function renderDashboard() {
     return d.getMonth()===curMonth && d.getFullYear()===curYear;
   });
   const payees = facsMois.filter(compteCA);
-  const CA = payees.reduce((s,f)=>s+f.total_ht,0);
+  const CA = totalCAFacturesMois(state.factures,curMonth,curYear);
   const nbArts = payees.reduce((s,f)=>s+(f.lignes||[]).reduce((ss,l)=>ss+l.quantite,0),0);
   const panier = payees.length>0?(CA/payees.length):0;
 
@@ -968,8 +973,8 @@ function renderDashboard() {
     h('div',{style:{background:'#fff',borderRadius:'16px',border:'1px solid rgba(0,0,0,0.06)',boxShadow:'0 2px 14px rgba(93,21,53,0.06)',padding:'12px 14px',marginBottom:'10px'}},
       h('p',{style:{margin:'0 0 10px',fontSize:'11px',fontWeight:700,color:C.accent,textTransform:'uppercase'}},'📈 Ventes du mois'),
       h('div',{style:{display:'grid',gridTemplateColumns:'repeat(auto-fit,minmax(130px,1fr))',gap:'8px'}},
-        kpi('trending-up','CA retenu',CA.toFixed(2)+' DH','#0f6e56','Payés + transporteur non perdu'),
-        kpi('wallet','CA réellement encaissé',totalEncaisseMois(state.factures,curMonth,curYear).toFixed(2)+' DH','#0f6e56','Tickets réglés ce mois, hors frais'),
+        kpi('trending-up','CA retenu',CA.toFixed(2)+' DH','#0f6e56','À la date de facture, y compris créances'),
+        kpi('wallet','Encaissements factures du mois',totalEncaisseMois(state.factures,curMonth,curYear).toFixed(2)+' DH','#0f6e56','Trésorerie reçue ce mois, hors frais (pas le CA)'),
         kpi('receipt','Tickets actifs',String(facsMois.filter(actifFinancier).length),C.accent,facsMois.filter(encaisse).length+' payés'),
         kpi('shopping-cart','Articles vendus',String(nbArts),'#185fa5','Quantité totale'),
         kpi('wallet','Panier moyen',panier.toFixed(2)+' DH','#ba7517','Par facture')
@@ -3236,7 +3241,7 @@ function renderAnalyse() {
 // ===== EXPORT EXCEL =====
 function exportExcelVentes(facs, moisLabel, annee) {
   const rows = [];
-  facs.forEach(f => {
+  facs.filter(compteCA).forEach(f => {
     (f.lignes||[]).forEach(l => {
       const art = state.articles.find(a=>a.id===l.article_id);
       rows.push({
@@ -3386,8 +3391,8 @@ function renderRapport() {
 
       // KPIs
       wrap.appendChild(h('div',{style:{display:'grid',gridTemplateColumns:'1fr 1fr',gap:'8px',marginBottom:'12px'}},
-        kpi('trending-up','CA retenu',CA.toFixed(2)+' DH','#0f6e56','Payés + transporteur non perdu'),
-        kpi('receipt','Nb Tickets',facs.length,'#ec4899',payees.length+' payés'),
+        kpi('trending-up','CA retenu',CA.toFixed(2)+' DH','#0f6e56','À la date de facture, y compris créances'),
+        kpi('receipt','Nb Tickets',facs.length,'#ec4899',facs.filter(encaisse).length+' payés'),
         kpi('shopping-cart','Articles vendus',String(nbArts),'#185fa5','Quantité totale'),
         kpi('wallet','Panier moyen',panier.toFixed(2)+' DH','#ba7517','Par facture'),
         kpi('cash','Paiements en avance',avanceStats(facs).total.toFixed(2)+' DH','#0f766e',avanceStats(facs).n+' ticket(s)')
@@ -3395,7 +3400,7 @@ function renderRapport() {
 
       // Statuts
       wrap.appendChild(h('div',{style:{display:'grid',gridTemplateColumns:'repeat(3,1fr)',gap:'8px',marginBottom:'12px'}},
-        h('div',{style:{background:'#eaf3de',borderRadius:'14px',padding:'10px',textAlign:'center'}},h('p',{style:{fontSize:'20px',fontWeight:800,color:'#3b6d11',margin:'0 0 2px'}},String(payees.length)),h('p',{style:{fontSize:'11px',color:'#3b6d11',margin:0,fontWeight:600}},'Payées')),
+        h('div',{style:{background:'#eaf3de',borderRadius:'14px',padding:'10px',textAlign:'center'}},h('p',{style:{fontSize:'20px',fontWeight:800,color:'#3b6d11',margin:'0 0 2px'}},String(facs.filter(encaisse).length)),h('p',{style:{fontSize:'11px',color:'#3b6d11',margin:0,fontWeight:600}},'Payées')),
         h('div',{style:{background:'#faeeda',borderRadius:'14px',padding:'10px',textAlign:'center'}},h('p',{style:{fontSize:'20px',fontWeight:800,color:'#854f0b',margin:'0 0 2px'}},String(attente.length)),h('p',{style:{fontSize:'11px',color:'#854f0b',margin:0,fontWeight:600}},'En attente')),
         h('div',{style:{background:'#fcebeb',borderRadius:'14px',padding:'10px',textAlign:'center'}},h('p',{style:{fontSize:'20px',fontWeight:800,color:'#a32d2d',margin:'0 0 2px'}},String(annulees.length)),h('p',{style:{fontSize:'11px',color:'#a32d2d',margin:0,fontWeight:600}},'Annulées'))
       ));
@@ -3541,15 +3546,15 @@ function renderRapport() {
 
       // KPIs
       wrap.appendChild(h('div',{style:{display:'grid',gridTemplateColumns:'1fr 1fr',gap:'8px',marginBottom:'12px'}},
-        kpi('trending-up','CA Total',CA.toFixed(2)+' DH','#0f6e56','Tickets payés'),
-        kpi('receipt','Total Tickets',String(facs.length),'#ec4899',payees.length+' payés'),
+        kpi('trending-up','CA Total',CA.toFixed(2)+' DH','#0f6e56','Factures valides, y compris créances'),
+        kpi('receipt','Total Tickets',String(facs.length),'#ec4899',facs.filter(encaisse).length+' payés'),
         kpi('wallet','Panier moyen',panier.toFixed(2)+' DH','#ba7517','Par ticket'),
-        kpi('archive','Archivés',String(payees.length+annulees.length),'#185fa5','Payés + annulés')
+        kpi('archive','Archivés',String(facs.filter(encaisse).length+annulees.length),'#185fa5','Payés + annulés')
       ));
 
       // Statuts
       wrap.appendChild(h('div',{style:{display:'grid',gridTemplateColumns:'repeat(3,1fr)',gap:'8px',marginBottom:'12px'}},
-        h('div',{style:{background:'#eaf3de',borderRadius:'14px',padding:'10px',textAlign:'center'}},h('p',{style:{fontSize:'20px',fontWeight:800,color:'#3b6d11',margin:'0 0 2px'}},String(payees.length)),h('p',{style:{fontSize:'11px',color:'#3b6d11',margin:0,fontWeight:600}},'Payés')),
+        h('div',{style:{background:'#eaf3de',borderRadius:'14px',padding:'10px',textAlign:'center'}},h('p',{style:{fontSize:'20px',fontWeight:800,color:'#3b6d11',margin:'0 0 2px'}},String(facs.filter(encaisse).length)),h('p',{style:{fontSize:'11px',color:'#3b6d11',margin:0,fontWeight:600}},'Payés')),
         h('div',{style:{background:'#faeeda',borderRadius:'14px',padding:'10px',textAlign:'center'}},h('p',{style:{fontSize:'20px',fontWeight:800,color:'#854f0b',margin:'0 0 2px'}},String(attente.length)),h('p',{style:{fontSize:'11px',color:'#854f0b',margin:0,fontWeight:600}},'En attente')),
         h('div',{style:{background:'#fcebeb',borderRadius:'14px',padding:'10px',textAlign:'center'}},h('p',{style:{fontSize:'20px',fontWeight:800,color:'#a32d2d',margin:'0 0 2px'}},String(annulees.length)),h('p',{style:{fontSize:'11px',color:'#a32d2d',margin:0,fontWeight:600}},'Annulés'))
       ));
@@ -3641,7 +3646,7 @@ function printTicketsRapport(facs, CA, panier, payees, attente, annulees) {
   <div class="kpis">
     <div class="kpi"><div class="kpi-v">${CA.toFixed(0)} DH</div><div class="kpi-l">CA Total</div></div>
     <div class="kpi"><div class="kpi-v">${facs.length}</div><div class="kpi-l">Total Tickets</div></div>
-    <div class="kpi"><div class="kpi-v" style="color:#0f6e56">${payees.length}</div><div class="kpi-l">Payés</div></div>
+    <div class="kpi"><div class="kpi-v" style="color:#0f6e56">${facs.filter(encaisse).length}</div><div class="kpi-l">Payés</div></div>
     <div class="kpi"><div class="kpi-v" style="color:#ba7517">${attente.length}</div><div class="kpi-l">En attente</div></div>
   </div>
   <h3 style="color:#5d1535;font-size:13px;margin:0 0 8px">👥 Top Clients</h3>

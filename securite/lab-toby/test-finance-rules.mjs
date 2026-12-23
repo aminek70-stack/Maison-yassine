@@ -7,7 +7,7 @@ const stages={
  paid:[f('cash',120,'surplace','Payée','Espèces'),f('bank',150,'avance','Payée','Virement'),f('credit',200,'credit','Payée','Espèces'),f('carrier',250,'transporteur','Payée','Virement',20),f('cancel',70,'credit','Annulée')],
  cleanup:[f('cash',120,'surplace','Annulée','Espèces'),f('bank',150,'avance','Annulée','Virement'),f('credit',200,'credit','Annulée','Espèces'),f('carrier',250,'transporteur','Annulée','Virement',20),f('cancel',70,'credit','Annulée')]
 };
-const expected={before:[580,330,270,270,150,180],after:[520,270,200,270,150,120],paid:[720,720,0,0,420,320],cleanup:[0,0,0,0,0,0]};
+const expected={before:[850,330,270,270,150,180],after:[720,270,200,270,150,120],paid:[720,720,0,0,420,320],cleanup:[0,0,0,0,0,0]};
 for(const name of ['app.html','siham.html']){
  const src=fs.readFileSync(new URL('../../'+name,import.meta.url),'utf8');
  const extract=n=>{const start=src.indexOf('function '+n+'(');assert(start>=0,n);const s=src.slice(start);const one=s.indexOf('\n');const line=s.slice(0,one);return line.trim().endsWith('}')?line:s.slice(0,s.indexOf('\n}')+2)};
