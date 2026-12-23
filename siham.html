@@ -16,6 +16,7 @@
 
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <script src="./auth.js"></script>
+<script src="./data-access.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@tabler/icons-webfont@latest/tabler-icons.min.css">
 <style>
@@ -672,15 +673,16 @@ async function loadAllData() {
   if (!state.user) { render(renderLogin()); return; }
   render(renderLoading());
   try {
-    const timeoutP = new Promise((_,rej)=>setTimeout(()=>rej(new Error('TIMEOUT')),15000));
+    const timeoutP = new Promise((_,rej)=>setTimeout(()=>rej(new Error('TIMEOUT')),60000));
     const [arts, facs, fours, emps, movs, lignes] = await Promise.race([Promise.all([
-      db.from('articles').select('*').order('nom'),
-      db.from('factures').select('*').order('created_at',{ascending:false}),
-      db.from('fournisseurs').select('*').order('nom'),
-      db.from('employes').select('id,nom,email,role,actif').order('nom'),
+      MaisonYassineData.readAll(()=>db.from('articles').select('*').order('nom').order('id')),
+      MaisonYassineData.readAll(()=>db.from('factures').select('*').order('created_at',{ascending:false}).order('id')),
+      MaisonYassineData.readAll(()=>db.from('fournisseurs').select('*').order('nom').order('id')),
+      MaisonYassineData.readAll(()=>db.from('employes').select('id,nom,email,role,actif').order('nom').order('id')),
       db.from('mouvements_stock').select('*').order('created_at',{ascending:false}).limit(100),
-      db.from('facture_lignes').select('*')
+      MaisonYassineData.readAll(()=>db.from('facture_lignes').select('*').order('id'))
     ]), timeoutP]);
+    for(const response of [arts,facs,fours,emps,movs,lignes]) if(response.error) throw new Error('Lecture des données impossible');
     state.articles = arts.data||[];
     state.factures = (facs.data||[]).map(f=>({...f, lignes:(lignes.data||[]).filter(l=>l.facture_id===f.id)}));
     state.fournisseurs = fours.data||[];
@@ -695,7 +697,7 @@ async function loadAllData() {
 function renderLoadError(e) {
   const isTimeout = e && e.message==='TIMEOUT';
   const msg = isTimeout
-    ? 'La connexion à la base de données prend trop de temps (plus de 15 secondes). Vérifiez votre connexion internet.'
+    ? 'La connexion à la base de données prend trop de temps (plus de 60 secondes). Vérifiez votre connexion internet.'
     : 'Erreur de connexion à la base de données.';
   return h('div',{style:{minHeight:'100vh',display:'flex',flexDirection:'column',alignItems:'center',justifyContent:'center',gap:'14px',background:C.bg,padding:'24px',textAlign:'center'}},
     h('div',{style:{fontSize:'40px'}},'⚠️'),
