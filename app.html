@@ -17,6 +17,7 @@
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <script src="./auth.js"></script>
 <script src="./data-access.js"></script>
+<script src="./secure-client.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@tabler/icons-webfont@latest/tabler-icons.min.css">
 <style>
@@ -49,8 +50,9 @@ input,select,button,textarea{font-family:inherit}
   #print-area{display:block!important}
 }
 </style>
+<link rel="stylesheet" href="./prestige-shell.css">
 </head>
-<body>
+<body class="my-owner">
 <div id="root"></div>
 <script>
 /* qrcode-generator (MIT) */
@@ -2363,9 +2365,9 @@ const LOGO_B64='/9j/4AAQSkZJRgABAQAAAQABAAD/2wCEAAYGBgYHBgcICAcKCwoLCg8ODAwODxYQ
 
 const SURL = 'https://vdiccfhvjgmpmjzpvmah.supabase.co';
 const SKEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InZkaWNjZmh2amdtcG1qenB2bWFoIiwicm9sZSI6ImFub24iLCJpYXQiOjE3Nzk4MDE2NzEsImV4cCI6MjA5NTM3NzY3MX0.055TXbPU0Ef7wJpFnATNXnwuv8pTjtAf4gukFiLRyB8';
-const db = supabase.createClient(SURL, SKEY);
+const db = MaisonYassineSecureClient.wrap(supabase.createClient(SURL, SKEY), ()=>state.user?.role==='admin');
 
-const C = {primary:"#5d1535",accent:"#ec4899",teal:"#be185d",amber:"#f59e0b",blue:"#8b5cf6",bg:"#fef6f9",card:"#fff",border:"rgba(236,72,153,0.15)",muted:"#9d7a8a"};
+const C = {primary:"#15243b",accent:"#416fa7",teal:"#266a64",amber:"#a97620",blue:"#315d94",bg:"#f3f6fa",card:"#fff",border:"rgba(65,111,167,0.15)",muted:"#65758e"};
 const TVA = 20;
 
 // ===== PRIX CATALOGUE PV1 / PV2 / CMUP =====
@@ -2480,7 +2482,7 @@ function getSousCat(ref){
   return a.sous_categorie || guessSousCat(ref, a.nom);
 }
 
-const PRIX_CATALOGUE = {"COS001": {"pv1": 31.0, "pv2": 29.0, "cmup": 23.0}, "COS002": {"pv1": 31.0, "pv2": 29.0, "cmup": 23.0}, "COS003": {"pv1": 31.0, "pv2": 29.0, "cmup": 23.0}, "COS004": {"pv1": 25.0, "pv2": 20.0, "cmup": 12.0}, "COS005": {"pv1": 13.0, "pv2": 10.0, "cmup": 7.0}, "COS006": {"pv1": 39.0, "pv2": 33.0, "cmup": 26.0}, "COS007": {"pv1": 39.0, "pv2": 33.0, "cmup": 26.0}, "COS008": {"pv1": 39.0, "pv2": 33.0, "cmup": 26.0}, "COS096": {"pv1": 38.0, "pv2": 33.0, "cmup": 26.0}, "COS009": {"pv1": 34.0, "pv2": 28.0, "cmup": 18.0}, "COS010": {"pv1": 23.0, "pv2": 18.0, "cmup": 13.0}, "COS011": {"pv1": 25.0, "pv2": 20.0, "cmup": 11.5}, "COS012": {"pv1": 32.0, "pv2": 27.0, "cmup": 17.5}, "COS013": {"pv1": 25.0, "pv2": 20.0, "cmup": 10.0}, "COS014": {"pv1": 32.0, "pv2": 27.0, "cmup": 17.5}, "COS015": {"pv1": 29.0, "pv2": 25.0, "cmup": 20.0}, "COS016": {"pv1": 32.0, "pv2": 27.0, "cmup": 17.5}, "COS017": {"pv1": 30.0, "pv2": 25.0, "cmup": 20.0}, "COS018": {"pv1": 30.0, "pv2": 25.0, "cmup": 20.0}, "COS019": {"pv1": 25.0, "pv2": 20.0, "cmup": 13.5}, "COS020": {"pv1": 25.0, "pv2": 20.0, "cmup": 13.5}, "COS021": {"pv1": 24.0, "pv2": 19.0, "cmup": 12.5}, "COS022": {"pv1": 24.0, "pv2": 19.0, "cmup": 12.5}, "COS023": {"pv1": 37.0, "pv2": 32.0, "cmup": 24.0}, "COS024": {"pv1": 37.0, "pv2": 32.0, "cmup": 24.0}, "COS025": {"pv1": 20.0, "pv2": 15.0, "cmup": 9.0}, "COS026": {"pv1": 36.0, "pv2": 30.0, "cmup": 17.0}, "COS027": {"pv1": 36.0, "pv2": 30.0, "cmup": 17.0}, "COS028": {"pv1": 36.0, "pv2": 30.0, "cmup": 17.0}, "COS029": {"pv1": 36.0, "pv2": 30.0, "cmup": 17.0}, "COS030": {"pv1": 36.0, "pv2": 30.0, "cmup": 17.0}, "COS031": {"pv1": 36.0, "pv2": 30.0, "cmup": 17.0}, "COS032": {"pv1": 36.0, "pv2": 30.0, "cmup": 17.0}, "COS033": {"pv1": 36.0, "pv2": 30.0, "cmup": 17.0}, "COS097": {"pv1": 36.0, "pv2": 30.0, "cmup": 18.0}, "COS098": {"pv1": 36.0, "pv2": 30.0, "cmup": 19.0}, "COS034": {"pv1": 30.0, "pv2": 28.0, "cmup": 17.0}, "COS035": {"pv1": 14.0, "pv2": 8.0, "cmup": 4.5}, "COS036": {"pv1": 14.0, "pv2": 8.0, "cmup": 4.5}, "COS037": {"pv1": 21.0, "pv2": 15.0, "cmup": 8.5}, "COS038": {"pv1": 34.0, "pv2": 28.0, "cmup": 22.5}, "COS039": {"pv1": 31.0, "pv2": 25.0, "cmup": 18.0}, "COS040": {"pv1": 28.0, "pv2": 22.0, "cmup": 15.0}, "COS041": {"pv1": 28.0, "pv2": 22.0, "cmup": 15.0}, "COS042": {"pv1": 28.0, "pv2": 22.0, "cmup": 15.0}, "COS043": {"pv1": 12.0, "pv2": 6.0, "cmup": 3.0}, "COS044": {"pv1": 18.0, "pv2": 12.0, "cmup": 7.0}, "COS045": {"pv1": 31.0, "pv2": 25.0, "cmup": 13.0}, "COS046": {"pv1": 31.0, "pv2": 25.0, "cmup": 13.0}, "COS047": {"pv1": 21.0, "pv2": 15.0, "cmup": 10.0}, "COS048": {"pv1": 22.0, "pv2": 16.0, "cmup": 10.0}, "COS049": {"pv1": 24.0, "pv2": 18.0, "cmup": 12.0}, "COS051": {"pv1": 31.0, "pv2": 25.0, "cmup": 16.0}, "COS050": {"pv1": 51.0, "pv2": 45.0, "cmup": 30.0}, "COS052": {"pv1": 35.0, "pv2": 29.0, "cmup": 20.0}, "COS053": {"pv1": 35.0, "pv2": 29.0, "cmup": 20.0}, "COS054": {"pv1": 26.0, "pv2": 20.0, "cmup": 13.0}, "COS055": {"pv1": 26.0, "pv2": 20.0, "cmup": 12.0}, "COS056": {"pv1": 18.0, "pv2": 12.0, "cmup": 8.0}, "COS057": {"pv1": 26.0, "pv2": 20.0, "cmup": 12.0}, "COS058": {"pv1": 31.0, "pv2": 25.0, "cmup": 18.0}, "COS059": {"pv1": 15.0, "pv2": 10.0, "cmup": 7.0}, "COS060": {"pv1": 15.0, "pv2": 10.0, "cmup": 7.0}, "COS061": {"pv1": 15.0, "pv2": 10.0, "cmup": 7.0}, "COS062": {"pv1": 20.0, "pv2": 15.0, "cmup": 10.0}, "COS063": {"pv1": 20.0, "pv2": 15.0, "cmup": 10.0}, "COS064": {"pv1": 10.0, "pv2": 5.0, "cmup": 2.25}, "COS065": {"pv1": 31.0, "pv2": 26.0, "cmup": 17.0}, "COS067": {"pv1": 30.0, "pv2": 25.0, "cmup": 17.5}, "COS068": {"pv1": 40.0, "pv2": 35.0, "cmup": 23.0}, "COS069": {"pv1": 65.0, "pv2": 60.0, "cmup": 40.0}, "COS070": {"pv1": 30.0, "pv2": 25.0, "cmup": 17.0}, "COS071": {"pv1": 10.0, "pv2": 5.0, "cmup": 3.0}, "COS072": {"pv1": 32.0, "pv2": 27.0, "cmup": 23.0}, "COS073": {"pv1": 88.0, "pv2": 83.0, "cmup": 59.0}, "COS074": {"pv1": 84.0, "pv2": 79.0, "cmup": 50.0}, "COS075": {"pv1": 88.0, "pv2": 83.0, "cmup": 51.0}, "COS076": {"pv1": 85.0, "pv2": 80.0, "cmup": 50.0}, "COS077": {"pv1": 19.0, "pv2": 14.0, "cmup": 9.5}, "COS078": {"pv1": 31.0, "pv2": 26.0, "cmup": 18.0}, "COS079": {"pv1": 94.0, "pv2": 89.0, "cmup": 60.0}, "COS080": {"pv1": 44.0, "pv2": 39.0, "cmup": 26.0}, "COS081": {"pv1": 46.0, "pv2": 41.0, "cmup": 31.0}, "COS082": {"pv1": 47.0, "pv2": 42.0, "cmup": 29.0}, "COS083": {"pv1": 25.0, "pv2": 20.0, "cmup": 1.0}, "COS084": {"pv1": 25.0, "pv2": 20.0, "cmup": 12.0}, "COS085": {"pv1": 25.0, "pv2": 20.0, "cmup": 12.0}, "COS086": {"pv1": 78.0, "pv2": 73.0, "cmup": 48.0}, "COS087": {"pv1": 78.0, "pv2": 73.0, "cmup": 48.0}, "COS088": {"pv1": 20.0, "pv2": 15.0, "cmup": 12.0}, "COS089": {"pv1": 20.0, "pv2": 15.0, "cmup": 12.0}, "COS090": {"pv1": 40.0, "pv2": 35.0, "cmup": 22.0}, "COS091": {"pv1": 11.0, "pv2": 6.0, "cmup": 3.25}, "COS092": {"pv1": 40.0, "pv2": 35.0, "cmup": 21.0}, "COS093": {"pv1": 14.0, "pv2": 9.0, "cmup": 4.5}, "COS094": {"pv1": 25.0, "pv2": 20.0, "cmup": 9.0}, "COS095": {"pv1": 28.0, "pv2": 23.0, "cmup": 18.0}, "MOM001": {"pv1": 225.0, "pv2": 220.0, "cmup": 165.0}, "MOM002": {"pv1": 220.0, "pv2": 215.0, "cmup": 160.0}, "MOM003": {"pv1": 220.0, "pv2": 215.0, "cmup": 160.0}, "MOM004": {"pv1": 220.0, "pv2": 215.0, "cmup": 165.0}, "MOM005": {"pv1": 85.0, "pv2": 80.0, "cmup": 43.0}, "MOM006": {"pv1": 85.0, "pv2": 80.0, "cmup": 43.0}, "MOM007": {"pv1": 85.0, "pv2": 80.0, "cmup": 43.0}, "MOM008": {"pv1": 28.0, "pv2": 23.0, "cmup": 14.0}, "MOM009": {"pv1": 28.0, "pv2": 23.0, "cmup": 14.0}, "MOM010": {"pv1": 28.0, "pv2": 23.0, "cmup": 14.0}, "MOM011": {"pv1": 28.0, "pv2": 23.0, "cmup": 14.0}, "MOM012": {"pv1": 28.0, "pv2": 23.0, "cmup": 14.0}, "MOM013": {"pv1": 28.0, "pv2": 23.0, "cmup": 14.0}, "MOM014": {"pv1": 28.0, "pv2": 23.0, "cmup": 15.0}, "MOM015": {"pv1": 65.0, "pv2": 60.0, "cmup": 45.0}, "MOM016": {"pv1": 65.0, "pv2": 60.0, "cmup": 45.0}, "MOM017": {"pv1": 65.0, "pv2": 60.0, "cmup": 45.0}, "MOM018": {"pv1": 65.0, "pv2": 60.0, "cmup": 45.0}, "MOM019": {"pv1": 65.0, "pv2": 60.0, "cmup": 45.0}, "MOM020": {"pv1": 65.0, "pv2": 60.0, "cmup": 45.0}, "MOM021": {"pv1": 65.0, "pv2": 60.0, "cmup": 45.0}, "MOM022": {"pv1": 65.0, "pv2": 60.0, "cmup": 45.0}, "MOM023": {"pv1": 65.0, "pv2": 60.0, "cmup": 45.0}, "MOM024": {"pv1": 65.0, "pv2": 60.0, "cmup": 45.0}, "MOM025": {"pv1": 65.0, "pv2": 60.0, "cmup": 45.0}, "MOM026": {"pv1": 65.0, "pv2": 60.0, "cmup": 45.0}, "MOM027": {"pv1": 65.0, "pv2": 60.0, "cmup": 45.0}, "MOM028": {"pv1": 65.0, "pv2": 60.0, "cmup": 45.0}, "MOM029": {"pv1": 65.0, "pv2": 60.0, "cmup": 45.0}, "MOM030": {"pv1": 65.0, "pv2": 60.0, "cmup": 45.0}, "MOM031": {"pv1": 65.0, "pv2": 60.0, "cmup": 45.0}, "MOM032": {"pv1": 65.0, "pv2": 60.0, "cmup": 45.0}, "MOM033": {"pv1": 85.0, "pv2": 80.0, "cmup": 60.0}, "MOM034": {"pv1": 85.0, "pv2": 80.0, "cmup": 60.0}, "MOM035": {"pv1": 85.0, "pv2": 80.0, "cmup": 60.0}, "MOM036": {"pv1": 85.0, "pv2": 80.0, "cmup": 60.0}, "MOM037": {"pv1": 85.0, "pv2": 80.0, "cmup": 60.0}, "MOM038": {"pv1": 85.0, "pv2": 80.0, "cmup": 60.0}, "MOM039": {"pv1": 85.0, "pv2": 80.0, "cmup": 60.0}, "MOM040": {"pv1": 85.0, "pv2": 80.0, "cmup": 60.0}, "MOM041": {"pv1": 85.0, "pv2": 80.0, "cmup": 60.0}, "MOM042": {"pv1": 85.0, "pv2": 80.0, "cmup": 60.0}, "MOM043": {"pv1": 85.0, "pv2": 80.0, "cmup": 60.0}, "MOM044": {"pv1": 85.0, "pv2": 80.0, "cmup": 60.0}, "MOM045": {"pv1": 85.0, "pv2": 80.0, "cmup": 60.0}, "MOM046": {"pv1": 85.0, "pv2": 80.0, "cmup": 60.0}, "MOM047": {"pv1": 85.0, "pv2": 80.0, "cmup": 60.0}, "MOM048": {"pv1": 50.0, "pv2": 45.0, "cmup": 30.0}, "MOM049": {"pv1": 50.0, "pv2": 45.0, "cmup": 30.0}, "MOM050": {"pv1": 50.0, "pv2": 45.0, "cmup": 30.0}, "MOM051": {"pv1": 50.0, "pv2": 45.0, "cmup": 30.0}, "MOM052": {"pv1": 170.0, "pv2": 165.0, "cmup": 135.0}, "MOM053": {"pv1": 170.0, "pv2": 165.0, "cmup": 135.0}, "MOM054": {"pv1": 170.0, "pv2": 165.0, "cmup": 135.0}, "MOM055": {"pv1": 170.0, "pv2": 165.0, "cmup": 135.0}, "MOM056": {"pv1": 170.0, "pv2": 165.0, "cmup": 135.0}, "MOM057": {"pv1": 170.0, "pv2": 165.0, "cmup": 135.0}, "MOM058": {"pv1": 110.0, "pv2": 100.0, "cmup": 85.0}, "MOM059": {"pv1": 110.0, "pv2": 100.0, "cmup": 85.0}, "MOM060": {"pv1": 110.0, "pv2": 100.0, "cmup": 85.0}, "MOM061": {"pv1": 110.0, "pv2": 100.0, "cmup": 85.0}, "MOM062": {"pv1": 110.0, "pv2": 100.0, "cmup": 85.0}, "MOM063": {"pv1": 110.0, "pv2": 100.0, "cmup": 85.0}, "MOM064": {"pv1": 110.0, "pv2": 100.0, "cmup": 85.0}, "MOM065": {"pv1": 110.0, "pv2": 100.0, "cmup": 85.0}, "MOM066": {"pv1": 170.0, "pv2": 160.0, "cmup": 110.0}, "MOM067": {"pv1": 170.0, "pv2": 160.0, "cmup": 110.0}, "MOM068": {"pv1": 170.0, "pv2": 160.0, "cmup": 110.0}, "MOM069": {"pv1": 170.0, "pv2": 160.0, "cmup": 110.0}, "MOM070": {"pv1": 170.0, "pv2": 160.0, "cmup": 110.0}, "MOM071": {"pv1": 170.0, "pv2": 160.0, "cmup": 110.0}, "MOM072": {"pv1": 170.0, "pv2": 160.0, "cmup": 110.0}, "MOM073": {"pv1": 170.0, "pv2": 160.0, "cmup": 110.0}, "MOM074": {"pv1": 170.0, "pv2": 160.0, "cmup": 110.0}, "MOM075": {"pv1": 170.0, "pv2": 160.0, "cmup": 110.0}, "MOM076": {"pv1": 170.0, "pv2": 160.0, "cmup": 110.0}, "BO001": {"pv1": 99.0, "pv2": 90.0, "cmup": 75.0}, "BO002": {"pv1": 99.0, "pv2": 90.0, "cmup": 75.0}, "BO003": {"pv1": 99.0, "pv2": 90.0, "cmup": 75.0}, "BO004": {"pv1": 99.0, "pv2": 90.0, "cmup": 75.0}, "BO005": {"pv1": 120.0, "pv2": 110.0, "cmup": 95.0}, "BO006": {"pv1": 120.0, "pv2": 110.0, "cmup": 95.0}, "BO007": {"pv1": 120.0, "pv2": 110.0, "cmup": 95.0}, "BO008": {"pv1": 120.0, "pv2": 110.0, "cmup": 95.0}, "BO009": {"pv1": 120.0, "pv2": 110.0, "cmup": 95.0}, "BO010": {"pv1": 120.0, "pv2": 110.0, "cmup": 75.0}, "BO011": {"pv1": 50.0, "pv2": 45.0, "cmup": 35.0}, "BO012": {"pv1": 50.0, "pv2": 45.0, "cmup": 35.0}, "BO013": {"pv1": 23.0, "pv2": 18.0, "cmup": 10.0}, "GIR001": {"pv1": 95.0, "pv2": 90.0, "cmup": 75.0}, "GIR002": {"pv1": 95.0, "pv2": 90.0, "cmup": 75.0}, "GIR003": {"pv1": 95.0, "pv2": 90.0, "cmup": 75.0}, "GIR010": {"pv1": 95.0, "pv2": 90.0, "cmup": 75.0}, "GIR004": {"pv1": 44.0, "pv2": 39.0, "cmup": 24.0}, "GIR005": {"pv1": 44.0, "pv2": 39.0, "cmup": 24.0}, "GIR006": {"pv1": 44.0, "pv2": 39.0, "cmup": 24.0}, "GIR007": {"pv1": 44.0, "pv2": 39.0, "cmup": 24.0}, "GIR008": {"pv1": 44.0, "pv2": 39.0, "cmup": 24.0}, "GIR009": {"pv1": 44.0, "pv2": 39.0, "cmup": 24.0}, "GIR011": {"pv1": 44.0, "pv2": 39.0, "cmup": 24.0}, "GIR012": {"pv1": 44.0, "pv2": 39.0, "cmup": 24.0}, "GIR013": {"pv1": 44.0, "pv2": 39.0, "cmup": 24.0}, "GIR014": {"pv1": 44.0, "pv2": 39.0, "cmup": 24.0}, "GIR015": {"pv1": 44.0, "pv2": 39.0, "cmup": 24.0}, "GIR016": {"pv1": 44.0, "pv2": 39.0, "cmup": 24.0}, "GIR017": {"pv1": 44.0, "pv2": 39.0, "cmup": 24.0}, "GIR018": {"pv1": 44.0, "pv2": 39.0, "cmup": 24.0}};
+const PRIX_CATALOGUE = {"COS001":{"pv1":31.0,"pv2":29.0},"COS002":{"pv1":31.0,"pv2":29.0},"COS003":{"pv1":31.0,"pv2":29.0},"COS004":{"pv1":25.0,"pv2":20.0},"COS005":{"pv1":13.0,"pv2":10.0},"COS006":{"pv1":39.0,"pv2":33.0},"COS007":{"pv1":39.0,"pv2":33.0},"COS008":{"pv1":39.0,"pv2":33.0},"COS096":{"pv1":38.0,"pv2":33.0},"COS009":{"pv1":34.0,"pv2":28.0},"COS010":{"pv1":23.0,"pv2":18.0},"COS011":{"pv1":25.0,"pv2":20.0},"COS012":{"pv1":32.0,"pv2":27.0},"COS013":{"pv1":25.0,"pv2":20.0},"COS014":{"pv1":32.0,"pv2":27.0},"COS015":{"pv1":29.0,"pv2":25.0},"COS016":{"pv1":32.0,"pv2":27.0},"COS017":{"pv1":30.0,"pv2":25.0},"COS018":{"pv1":30.0,"pv2":25.0},"COS019":{"pv1":25.0,"pv2":20.0},"COS020":{"pv1":25.0,"pv2":20.0},"COS021":{"pv1":24.0,"pv2":19.0},"COS022":{"pv1":24.0,"pv2":19.0},"COS023":{"pv1":37.0,"pv2":32.0},"COS024":{"pv1":37.0,"pv2":32.0},"COS025":{"pv1":20.0,"pv2":15.0},"COS026":{"pv1":36.0,"pv2":30.0},"COS027":{"pv1":36.0,"pv2":30.0},"COS028":{"pv1":36.0,"pv2":30.0},"COS029":{"pv1":36.0,"pv2":30.0},"COS030":{"pv1":36.0,"pv2":30.0},"COS031":{"pv1":36.0,"pv2":30.0},"COS032":{"pv1":36.0,"pv2":30.0},"COS033":{"pv1":36.0,"pv2":30.0},"COS097":{"pv1":36.0,"pv2":30.0},"COS098":{"pv1":36.0,"pv2":30.0},"COS034":{"pv1":30.0,"pv2":28.0},"COS035":{"pv1":14.0,"pv2":8.0},"COS036":{"pv1":14.0,"pv2":8.0},"COS037":{"pv1":21.0,"pv2":15.0},"COS038":{"pv1":34.0,"pv2":28.0},"COS039":{"pv1":31.0,"pv2":25.0},"COS040":{"pv1":28.0,"pv2":22.0},"COS041":{"pv1":28.0,"pv2":22.0},"COS042":{"pv1":28.0,"pv2":22.0},"COS043":{"pv1":12.0,"pv2":6.0},"COS044":{"pv1":18.0,"pv2":12.0},"COS045":{"pv1":31.0,"pv2":25.0},"COS046":{"pv1":31.0,"pv2":25.0},"COS047":{"pv1":21.0,"pv2":15.0},"COS048":{"pv1":22.0,"pv2":16.0},"COS049":{"pv1":24.0,"pv2":18.0},"COS051":{"pv1":31.0,"pv2":25.0},"COS050":{"pv1":51.0,"pv2":45.0},"COS052":{"pv1":35.0,"pv2":29.0},"COS053":{"pv1":35.0,"pv2":29.0},"COS054":{"pv1":26.0,"pv2":20.0},"COS055":{"pv1":26.0,"pv2":20.0},"COS056":{"pv1":18.0,"pv2":12.0},"COS057":{"pv1":26.0,"pv2":20.0},"COS058":{"pv1":31.0,"pv2":25.0},"COS059":{"pv1":15.0,"pv2":10.0},"COS060":{"pv1":15.0,"pv2":10.0},"COS061":{"pv1":15.0,"pv2":10.0},"COS062":{"pv1":20.0,"pv2":15.0},"COS063":{"pv1":20.0,"pv2":15.0},"COS064":{"pv1":10.0,"pv2":5.0},"COS065":{"pv1":31.0,"pv2":26.0},"COS067":{"pv1":30.0,"pv2":25.0},"COS068":{"pv1":40.0,"pv2":35.0},"COS069":{"pv1":65.0,"pv2":60.0},"COS070":{"pv1":30.0,"pv2":25.0},"COS071":{"pv1":10.0,"pv2":5.0},"COS072":{"pv1":32.0,"pv2":27.0},"COS073":{"pv1":88.0,"pv2":83.0},"COS074":{"pv1":84.0,"pv2":79.0},"COS075":{"pv1":88.0,"pv2":83.0},"COS076":{"pv1":85.0,"pv2":80.0},"COS077":{"pv1":19.0,"pv2":14.0},"COS078":{"pv1":31.0,"pv2":26.0},"COS079":{"pv1":94.0,"pv2":89.0},"COS080":{"pv1":44.0,"pv2":39.0},"COS081":{"pv1":46.0,"pv2":41.0},"COS082":{"pv1":47.0,"pv2":42.0},"COS083":{"pv1":25.0,"pv2":20.0},"COS084":{"pv1":25.0,"pv2":20.0},"COS085":{"pv1":25.0,"pv2":20.0},"COS086":{"pv1":78.0,"pv2":73.0},"COS087":{"pv1":78.0,"pv2":73.0},"COS088":{"pv1":20.0,"pv2":15.0},"COS089":{"pv1":20.0,"pv2":15.0},"COS090":{"pv1":40.0,"pv2":35.0},"COS091":{"pv1":11.0,"pv2":6.0},"COS092":{"pv1":40.0,"pv2":35.0},"COS093":{"pv1":14.0,"pv2":9.0},"COS094":{"pv1":25.0,"pv2":20.0},"COS095":{"pv1":28.0,"pv2":23.0},"MOM001":{"pv1":225.0,"pv2":220.0},"MOM002":{"pv1":220.0,"pv2":215.0},"MOM003":{"pv1":220.0,"pv2":215.0},"MOM004":{"pv1":220.0,"pv2":215.0},"MOM005":{"pv1":85.0,"pv2":80.0},"MOM006":{"pv1":85.0,"pv2":80.0},"MOM007":{"pv1":85.0,"pv2":80.0},"MOM008":{"pv1":28.0,"pv2":23.0},"MOM009":{"pv1":28.0,"pv2":23.0},"MOM010":{"pv1":28.0,"pv2":23.0},"MOM011":{"pv1":28.0,"pv2":23.0},"MOM012":{"pv1":28.0,"pv2":23.0},"MOM013":{"pv1":28.0,"pv2":23.0},"MOM014":{"pv1":28.0,"pv2":23.0},"MOM015":{"pv1":65.0,"pv2":60.0},"MOM016":{"pv1":65.0,"pv2":60.0},"MOM017":{"pv1":65.0,"pv2":60.0},"MOM018":{"pv1":65.0,"pv2":60.0},"MOM019":{"pv1":65.0,"pv2":60.0},"MOM020":{"pv1":65.0,"pv2":60.0},"MOM021":{"pv1":65.0,"pv2":60.0},"MOM022":{"pv1":65.0,"pv2":60.0},"MOM023":{"pv1":65.0,"pv2":60.0},"MOM024":{"pv1":65.0,"pv2":60.0},"MOM025":{"pv1":65.0,"pv2":60.0},"MOM026":{"pv1":65.0,"pv2":60.0},"MOM027":{"pv1":65.0,"pv2":60.0},"MOM028":{"pv1":65.0,"pv2":60.0},"MOM029":{"pv1":65.0,"pv2":60.0},"MOM030":{"pv1":65.0,"pv2":60.0},"MOM031":{"pv1":65.0,"pv2":60.0},"MOM032":{"pv1":65.0,"pv2":60.0},"MOM033":{"pv1":85.0,"pv2":80.0},"MOM034":{"pv1":85.0,"pv2":80.0},"MOM035":{"pv1":85.0,"pv2":80.0},"MOM036":{"pv1":85.0,"pv2":80.0},"MOM037":{"pv1":85.0,"pv2":80.0},"MOM038":{"pv1":85.0,"pv2":80.0},"MOM039":{"pv1":85.0,"pv2":80.0},"MOM040":{"pv1":85.0,"pv2":80.0},"MOM041":{"pv1":85.0,"pv2":80.0},"MOM042":{"pv1":85.0,"pv2":80.0},"MOM043":{"pv1":85.0,"pv2":80.0},"MOM044":{"pv1":85.0,"pv2":80.0},"MOM045":{"pv1":85.0,"pv2":80.0},"MOM046":{"pv1":85.0,"pv2":80.0},"MOM047":{"pv1":85.0,"pv2":80.0},"MOM048":{"pv1":50.0,"pv2":45.0},"MOM049":{"pv1":50.0,"pv2":45.0},"MOM050":{"pv1":50.0,"pv2":45.0},"MOM051":{"pv1":50.0,"pv2":45.0},"MOM052":{"pv1":170.0,"pv2":165.0},"MOM053":{"pv1":170.0,"pv2":165.0},"MOM054":{"pv1":170.0,"pv2":165.0},"MOM055":{"pv1":170.0,"pv2":165.0},"MOM056":{"pv1":170.0,"pv2":165.0},"MOM057":{"pv1":170.0,"pv2":165.0},"MOM058":{"pv1":110.0,"pv2":100.0},"MOM059":{"pv1":110.0,"pv2":100.0},"MOM060":{"pv1":110.0,"pv2":100.0},"MOM061":{"pv1":110.0,"pv2":100.0},"MOM062":{"pv1":110.0,"pv2":100.0},"MOM063":{"pv1":110.0,"pv2":100.0},"MOM064":{"pv1":110.0,"pv2":100.0},"MOM065":{"pv1":110.0,"pv2":100.0},"MOM066":{"pv1":170.0,"pv2":160.0},"MOM067":{"pv1":170.0,"pv2":160.0},"MOM068":{"pv1":170.0,"pv2":160.0},"MOM069":{"pv1":170.0,"pv2":160.0},"MOM070":{"pv1":170.0,"pv2":160.0},"MOM071":{"pv1":170.0,"pv2":160.0},"MOM072":{"pv1":170.0,"pv2":160.0},"MOM073":{"pv1":170.0,"pv2":160.0},"MOM074":{"pv1":170.0,"pv2":160.0},"MOM075":{"pv1":170.0,"pv2":160.0},"MOM076":{"pv1":170.0,"pv2":160.0},"BO001":{"pv1":99.0,"pv2":90.0},"BO002":{"pv1":99.0,"pv2":90.0},"BO003":{"pv1":99.0,"pv2":90.0},"BO004":{"pv1":99.0,"pv2":90.0},"BO005":{"pv1":120.0,"pv2":110.0},"BO006":{"pv1":120.0,"pv2":110.0},"BO007":{"pv1":120.0,"pv2":110.0},"BO008":{"pv1":120.0,"pv2":110.0},"BO009":{"pv1":120.0,"pv2":110.0},"BO010":{"pv1":120.0,"pv2":110.0},"BO011":{"pv1":50.0,"pv2":45.0},"BO012":{"pv1":50.0,"pv2":45.0},"BO013":{"pv1":23.0,"pv2":18.0},"GIR001":{"pv1":95.0,"pv2":90.0},"GIR002":{"pv1":95.0,"pv2":90.0},"GIR003":{"pv1":95.0,"pv2":90.0},"GIR010":{"pv1":95.0,"pv2":90.0},"GIR004":{"pv1":44.0,"pv2":39.0},"GIR005":{"pv1":44.0,"pv2":39.0},"GIR006":{"pv1":44.0,"pv2":39.0},"GIR007":{"pv1":44.0,"pv2":39.0},"GIR008":{"pv1":44.0,"pv2":39.0},"GIR009":{"pv1":44.0,"pv2":39.0},"GIR011":{"pv1":44.0,"pv2":39.0},"GIR012":{"pv1":44.0,"pv2":39.0},"GIR013":{"pv1":44.0,"pv2":39.0},"GIR014":{"pv1":44.0,"pv2":39.0},"GIR015":{"pv1":44.0,"pv2":39.0},"GIR016":{"pv1":44.0,"pv2":39.0},"GIR017":{"pv1":44.0,"pv2":39.0},"GIR018":{"pv1":44.0,"pv2":39.0}};
 
 // ===== PACKS (PV3 -10%) =====
 const PACKS_DATA = []; // packs supprimés (la recherche de packs en facturation ne trouve plus rien)
@@ -2724,6 +2726,19 @@ function expandLignes(ls){
   });
   return out;
 }
+function applyTicketMutation(result){
+  if(!result||!Array.isArray(result.stocks)||!Array.isArray(result.mouvements)) return false;
+  if(result.deleted===true&&result.id) state.factures=state.factures.filter(f=>f.id!==result.id);
+  else if(result.facture?.id&&Array.isArray(result.lignes)){
+    const previous=state.factures.find(f=>f.id===result.facture.id);
+    const updated={...result.facture,lignes:result.lignes};
+    state.factures=previous?state.factures.map(f=>f.id===updated.id?updated:f):[updated,...state.factures];
+  }else return false;
+  const stockMap=new Map(result.stocks.map(a=>[a.id,Number(a.stock)]));
+  state.articles=state.articles.map(a=>stockMap.has(a.id)?{...a,stock:stockMap.get(a.id)}:a);
+  state.mouvements=[...result.mouvements,...state.mouvements];
+  return true;
+}
 async function decrementStockForLignes(ls, motif){
   motif = motif || 'Vente';
   for(const l of ls){
@@ -2768,7 +2783,7 @@ function getPrixArticle(articleId) {
   if(!art) return null;
   const cat = PRIX_CATALOGUE[art.ref];
   if(!cat) return null;
-  return cat;
+  return {...cat,cmup:Number(art.cmup||art.prix_achat||0)};
 }
 const inp = {width:"100%",padding:"9px 12px",border:"1px solid rgba(0,0,0,0.15)",borderRadius:8,fontSize:13,color:"#1a1a2e",background:"#f8f7f4",outline:"none"};
 
@@ -3179,7 +3194,7 @@ function renderApp() {
     ...(state.user?.role==='admin'?[{id:'inventaire',icon:'database',label:'Inventaire'}]:[]),
     {id:'articles',icon:'box',label:'Articles'},
     {id:'stock',icon:'stack-2',label:'Stock'},
-    {id:'facturation',icon:'receipt',label:'Tickets'},
+    {id:'facturation',icon:'receipt',label:'Tickets & ventes'},
     {id:'ramassage',icon:'truck-delivery',label:'Ramassage'+(state.factures.filter(aRamasser).length?' ('+state.factures.filter(aRamasser).length+')':'')},
     {id:'fournisseurs',icon:'truck',label:'Fournisseurs'},
     {id:'etiquettes',icon:'tag',label:'Étiquettes'},
@@ -3188,6 +3203,40 @@ function renderApp() {
     {id:'consignation',icon:'package-check',label:'Consignation'},
     ...(state.user?.role==='admin'?[{id:'employes',icon:'users',label:'Employés'}]:[])
   ];
+
+
+  const navSections = [
+    {label:'Accueil', ids:['dashboard']},
+    {label:'Ventes & livraison', ids:['facturation','ramassage','consignation']},
+    {label:'Stock & produits', ids:['stock','articles','inventaire','packs','etiquettes','fournisseurs']},
+    {label:'Pilotage', ids:['rapport','rentabilite','charges','employes']},
+  ];
+  const navMap = new Map(nav.map(n=>[n.id,n]));
+  function navigateTo(id) {
+    if (!navMap.has(id)) return;
+    state.page=id; render(renderApp());
+  }
+  const groupedNav = navSections.map(section=>{
+    const items=section.ids.map(id=>navMap.get(id)).filter(Boolean);
+    if(!items.length) return null;
+    return h('section',{className:'my-nav-group','aria-label':section.label},
+      h('div',{className:'my-nav-label'},section.label),
+      ...items.map(n=>h('button',{type:'button',className:'my-nav-button','aria-current':state.page===n.id?'page':null,
+        onClick:()=>navigateTo(n.id)},
+        h('span',{'aria-hidden':'true',style:{fontSize:'16px',flexShrink:0,width:'22px',textAlign:'center'}},ICONS[n.icon]||'•'),n.label))
+    );
+  }).filter(Boolean);
+  // Fallback for future permitted navigation entries not assigned to a group.
+  const assigned=new Set(navSections.flatMap(s=>s.ids));
+  for(const n of nav.filter(n=>!assigned.has(n.id))) groupedNav.push(
+    h('button',{type:'button',className:'my-nav-button','aria-current':state.page===n.id?'page':null,onClick:()=>navigateTo(n.id)},n.label));
+  const quickIds = ["facturation","stock","inventaire","rentabilite"];
+  const quickPanel = state.page==='dashboard' ? h('section',{className:'my-quick-panel no-print','aria-label':'Accès rapides'},
+    h('p',{className:'my-quick-label'},'ACCÈS RAPIDES'),
+    h('div',{className:'my-shortcuts'},
+      ...quickIds.map(id=>navMap.get(id)).filter(Boolean).map(n=>h('button',{type:'button',className:'my-shortcut',onClick:()=>navigateTo(n.id)},
+        h('span',{className:'my-shortcut-mark','aria-hidden':'true'},ICONS[n.icon]||'•'),h('span',{},n.label)))
+    )) : null;
 
   // Mobile detection
   const isMobile = window.innerWidth <= 768;
@@ -3203,16 +3252,12 @@ function renderApp() {
       h('div',{style:{display:'flex',alignItems:'center',gap:'9px'}},
         h('img',{src:'data:image/jpeg;base64,'+LOGO_B64+'',style:{width:'42px',height:'42px',borderRadius:'50%',objectFit:'cover',border:'2px solid rgba(255,255,255,0.4)'}}),
         h('div',{},
-          h('div',{},h('p',{style:{margin:0,fontWeight:800,fontSize:'13px',color:'#fff',fontStyle:'italic'}},'Maison Yassine'),h('p',{style:{margin:0,fontSize:'11px',color:'#fbbf24',fontWeight:700,marginTop:'2px'}},'👑 Welcome Amine'),h('p',{style:{margin:0,fontSize:'9px',color:'rgba(255,255,255,0.6)'}},state.user?.role==='admin'?'👑 Admin':'👤 '+state.user?.nom))
+          h('div',{},h('p',{style:{margin:0,fontWeight:800,fontSize:'13px',color:'#fff',fontStyle:'italic'}},'Maison Yassine'),h('p',{style:{margin:0,fontSize:'11px',color:'#fbbf24',fontWeight:700,marginTop:'2px'}},'Espace propriétaire'),h('p',{style:{margin:0,fontSize:'9px',color:'rgba(255,255,255,0.6)'}},state.user?.role==='admin'?'👑 Admin':'👤 '+state.user?.nom))
         )
       )
     ),
-    h('nav',{id:'sidebar-nav',style:{flex:1,padding:'10px 0',overflowY:'auto'},onClick:()=>{ if(window.innerWidth<=768) { const m=document.getElementById('mobile-menu');const o=document.getElementById('menu-overlay');if(m){m.style.transform='translateX(-100%)';m.setAttribute('data-open','0');}if(o)o.style.display='none';} }},
-      ...nav.map(n=>h('button',{
-        onClick:()=>{ state.page=n.id; render(renderApp()); },
-        style:{width:'100%',display:'flex',alignItems:'center',gap:'9px',padding:'11px 14px',background:state.page===n.id?'rgba(233,69,96,0.2)':'none',border:'none',borderLeft:state.page===n.id?`3px solid ${C.accent}`:'3px solid transparent',cursor:'pointer',color:state.page===n.id?'#fff':'rgba(255,255,255,0.5)',fontSize:'13px',fontWeight:state.page===n.id?700:400,textAlign:'left'}},
-        h('span',{style:{fontSize:'16px',flexShrink:0,width:'22px',textAlign:'center',display:'inline-block'}},ICONS[n.icon]||'•'), n.label
-      ))
+    h('nav',{id:'sidebar-nav','aria-label':'Navigation principale',style:{flex:1,padding:'10px 0',overflowY:'auto'},onClick:()=>{ if(window.innerWidth<=768) { const m=document.getElementById('mobile-menu');const o=document.getElementById('menu-overlay');if(m){m.style.transform='translateX(-100%)';m.setAttribute('data-open','0');}if(o)o.style.display='none';} }},
+      ...groupedNav
     ),
     h('div',{id:'sidebar-footer',style:{padding:'10px 12px',borderBottom:'1px solid rgba(255,255,255,0.1)'}},
       h('div',{style:{background:'rgba(15,110,86,0.2)',borderRadius:'8px',padding:'7px 10px',display:'flex',alignItems:'center',gap:'7px'}},
@@ -3249,7 +3294,8 @@ function renderApp() {
   };
 
   const main = h('main',{id:'main-content',style:{marginLeft: window.innerWidth<=768?'0':'215px',padding: window.innerWidth<=768?'60px 12px 12px':'22px',minHeight:'100vh',minWidth:0,flex:'1 1 0%'}},
-    (pages[state.page]||renderDashboard)()
+    state.page==='dashboard'?h('section',{className:'my-prestige-hero no-print'},h('p',{className:'my-kicker'},'Maison Yassine · Direction générale'),h('h1',{},'Bonjour, Amine.'),h('p',{className:'my-subtitle'},'Voici les indicateurs et opérations de ton activité.')):null,
+    quickPanel, (pages[state.page]||renderDashboard)()
   );
 
 
@@ -3267,7 +3313,7 @@ function renderApp() {
     }
   },
     h('button',{
-      onClick: toggleMenu,
+      onClick: toggleMenu,'aria-label':'Ouvrir le menu','aria-controls':'mobile-menu',
       style:{border:'none',background:'rgba(255,255,255,0.2)',borderRadius:'8px',padding:'8px',cursor:'pointer',color:'#fff',display:'flex',alignItems:'center',justifyContent:'center',width:'38px',height:'38px'}
     },
       h('span',{style:{display:'flex',flexDirection:'column',gap:'4px',width:'20px'}},
@@ -3278,18 +3324,9 @@ function renderApp() {
     ),
     h('div',{style:{textAlign:'center'}},
       h('p',{style:{margin:0,fontWeight:800,fontSize:'14px',color:'#fff',fontStyle:'italic'}},
-        state.page==='dashboard'?'Tableau de bord':
-        state.page==='articles'?'Articles':
-        state.page==='stock'?'Stock':
-        state.page==='facturation'?'Tickets':
-        state.page==='fournisseurs'?'Fournisseurs':
-        state.page==='etiquettes'?'Étiquettes':
-        state.page==='rapport'?'Rapports':
-        state.page==='rentabilite'?'Rentabilité':
-        state.page==='inventaire'?'Inventaire':
-        state.page==='employes'?'Employés':'Maison Yassine'
+        navMap.get(state.page)?.label || 'Maison Yassine'
       ),
-      h('p',{style:{margin:0,fontSize:'10px',color:'#fbbf24',fontWeight:700,lineHeight:'1.2'}},'👑 Welcome Amine')
+      h('p',{style:{margin:0,fontSize:'10px',color:'#fbbf24',fontWeight:700,lineHeight:'1.2'}},'Espace propriétaire')
     ),
     h('div',{style:{width:'38px'}})
   );
@@ -3974,17 +4011,12 @@ function openScanArrivage(){
       const art = state.articles.find(a=>a.id===l.aid);
       if(!art){ lignes = lignes.filter(x=>x!==l); continue; }
       const qte = Math.max(1, Math.floor(+l.qte)||1);
-      const ancienStock = Number(art.stock)||0;
-      const ancienCmup = art.cmup || art.prix_achat || 0;
-      let newCmup = ancienCmup;
-      const pa = parseFloat(l.pa);
-      if(pa>0) newCmup = ((ancienStock*ancienCmup)+(qte*pa))/(ancienStock+qte);
-      const newStock = ancienStock + qte;
-      const r1 = await db.from('articles').update({stock:newStock, cmup:newCmup}).eq('id',art.id);
-      if(r1.error){ echecs.push(art.ref+' : '+r1.error.message); continue; }
-      const r2 = await db.from('mouvements_stock').insert({article_id:art.id, type:'entree', quantite:qte, motif:'Arrivage (scan) '+date, employe_id:state.user.id}).select().single();
-      state.articles = state.articles.map(a=>a.id===art.id?{...a,stock:newStock,cmup:newCmup}:a);
-      if(!r2.error && r2.data) state.mouvements = [{...r2.data, articles:art}, ...state.mouvements];
+      const pa=parseFloat(l.pa);
+      const received=await db.rpc('my_receive_stock',{p_article:art.id,p_qty:qte,p_unit_cost:pa>0?pa:null,p_motif:'Arrivage (scan) '+date});
+      if(received.error){echecs.push(art.ref+' : '+received.error.message);continue;}
+      // Mutation is complete even if refresh fails. Do not resend it on refresh error.
+      const fresh=await db.from('articles').select('*').eq('id',art.id).single();
+      state.articles=state.articles.map(a=>a.id===art.id?(fresh.error?{...a,stock:Number(received.data)}:fresh.data):a);
       lignes = lignes.filter(x=>x!==l);
       ok++;
     }
@@ -3997,7 +4029,7 @@ function openScanArrivage(){
     }
     overlay.remove();
     showToast(ok+' référence(s) ajoutée(s) au stock ✓');
-    render(renderApp());
+    await loadAllData();
   }
 
   const btnValider = h('button',{onClick:valider,style:{flex:1,background:'#0f6e56',color:'#fff',border:'none',borderRadius:'10px',padding:'12px',fontSize:'14px',fontWeight:800,cursor:'pointer'}},'Valider l\'arrivage');
@@ -4027,31 +4059,16 @@ function renderStock() {
 
   async function saveMouv(form, type) {
     if(!form.aid||!form.qte) { showError('Article et quantité requis'); return; }
-    const art = state.articles.find(a=>a.id===form.aid);
-    const delta = type==='entree'?+form.qte:-+form.qte;
-    const newStock = Math.max(0, art.stock+delta);
-    
-    // Calcul CMUP à chaque entrée de stock
-    let newCmup = art.cmup || art.prix_achat || 0;
-    if(type==='entree' && form.prix_achat && +form.prix_achat > 0) {
-      const ancienStock = art.stock;
-      const ancienCmup = art.cmup || art.prix_achat || 0;
-      const nouvelleQte = +form.qte;
-      const nouveauPA = +form.prix_achat;
-      // CMUP = (Stock ancien × CMUP ancien + Qté nouvelle × PA nouveau) / (Stock ancien + Qté nouvelle)
-      newCmup = ((ancienStock * ancienCmup) + (nouvelleQte * nouveauPA)) / (ancienStock + nouvelleQte);
-    }
-    
-    const updateData = {stock: newStock, cmup: newCmup};
-    const {error:e1}=await db.from('articles').update(updateData).eq('id',form.aid);
-    if(e1){showError('Erreur: '+e1.message);return;}
-    const {data:mv,error:e2}=await db.from('mouvements_stock').insert({article_id:form.aid,type,quantite:+form.qte,motif:form.motif,employe_id:state.user.id}).select().single();
-    if(e2){showError('Erreur: '+e2.message);return;}
-    state.articles=state.articles.map(a=>a.id===form.aid?{...a,stock:newStock,cmup:newCmup}:a);
-    state.mouvements=[{...mv,articles:art},...state.mouvements];
-    showToast('Mouvement de stock enregistré ✓');
+    const qty=Number(form.qte);
+    if(!Number.isInteger(qty)||qty<1){showError('Quantité invalide');return;}
+    const payload={p_article:form.aid,p_qty:qty,p_motif:form.motif||(type==='entree'?'Arrivage':'Sortie')};
+    if(type==='entree')payload.p_unit_cost=form.prix_achat==null||form.prix_achat===''?null:Number(form.prix_achat);
+    const {data,error}=await db.rpc(type==='entree'?'my_receive_stock':'my_issue_stock',payload);
+    if(error){showError('Erreur: '+error.message);return;}
+    state.articles=state.articles.map(a=>a.id===form.aid?{...a,stock:Number(data)}:a);
     document.getElementById('stock-modal')?.remove();
-    render(renderApp());
+    showToast('Mouvement de stock enregistré ✓');
+    await loadAllData();
   }
 
   // Archivage en masse : marque tous les articles actifs comme "archived=true".
@@ -4675,7 +4692,7 @@ function printFacturePDF(fac) {
   const lignesAvecMarge = (fac.lignes||[]).map(l=>{
     const art = state.articles.find(a=>a.id===l.article_id);
     const cat = art ? PRIX_CATALOGUE[art.ref] : null;
-    const cmup = cat ? cat.cmup : (art?.cmup||art?.prix_achat||0);
+    const cmup = Number(art?.cmup||art?.prix_achat||0);
     const profit = (+l.prix_unitaire - cmup) * l.quantite;
     const marge = +l.prix_unitaire>0 ? ((+l.prix_unitaire - cmup) / +l.prix_unitaire * 100).toFixed(1) : 0;
     totalProfit += profit;
@@ -4934,14 +4951,8 @@ function renderTickets() {
           'Confirmer ?'
         )) return;
         // Restituer le stock (log mouvements entree "Annulation ticket X")
-        await restockFacture(fac, 'Annulation ticket '+fac.numero);
-        // Marquer la facture comme annulée
-        const {error} = await db.from('factures').update({statut:'Annulée'}).eq('id',fac.id);
-        if(error){showError('Erreur annulation: '+error.message);return;}
-        state.factures = state.factures.map(f=>f.id===fac.id?{...f,statut:'Annulée'}:f);
-        // Recharger les mouvements pour affichage
-        const {data:mv} = await db.from('mouvements_stock').select('*').order('created_at',{ascending:false}).limit(500);
-        if(mv) state.mouvements = mv;
+        const {data:result,error}=await db.rpc('my_close_ticket_v2',{p_id:fac.id,p_action:'cancel'});
+        if(error||!applyTicketMutation(result)){showError('Annulation non confirmée: '+(error?.message||'Vérifie le ticket avant de réessayer.'));return;}
         showToast('Ticket annulé, stock restitué ✓');
         showListe();
       };
@@ -5387,7 +5398,7 @@ function renderTickets() {
               if(b2)b2.textContent='PV3: '+cat.pv2+' DH';
               pvD.dataset.pv1=cat.pv1;
               pvD.dataset.pv2=cat.pv2;
-              pvD.dataset.cmup=cat.cmup;
+              pvD.dataset.cmup=Number(exact.cmup||exact.prix_achat||0);
               if(puInp)puInp.value=cat.pv1;
               l.pu=cat.pv1;
             } else if(pvD){pvD.style.display='none';}
@@ -5415,7 +5426,7 @@ function renderTickets() {
                   if(b2)b2.textContent='PV3: '+cat.pv2+' DH';
                   pvD.dataset.pv1=cat.pv1;
                   pvD.dataset.pv2=cat.pv2;
-                  pvD.dataset.cmup=cat.cmup;
+                  pvD.dataset.cmup=Number(a.cmup||a.prix_achat||0);
                   if(puInp){puInp.value=cat.pv1;}
                   l.pu=cat.pv1;
                 } else if(pvD){pvD.style.display='none';}
@@ -5626,17 +5637,15 @@ function renderTickets() {
         total_ht:ht,total_tva:(Number(client.frais)||0),total_ttc:ht+(Number(client.frais)||0),statut:((client.mode==='avance'||client.mode==='surplace')?'Payée':'En attente'),livraison_statut:(client.transporteur?'A ramasser':'En préparation'),...payFields,
         ...(client.dfac && client.dfac!==dateLocaleISO() ? {created_at:new Date(client.dfac+'T12:00:00').toISOString()} : {})
       };
-      let r1=await db.from('factures').insert({...insObj0,...(client.transporteur&&client.port?{port:client.port}:{})}).select().single();
-      if(r1.error && /port/i.test(r1.error.message||'')){
-        r1=await db.from('factures').insert(insObj0).select().single();
-        if(!r1.error) alert('Ticket créé, mais le « port payé / port dû » n\'a pas pu être enregistré.\n\nDans Supabase → SQL Editor, lance une fois :\n\nalter table factures add column port text;');
-      }
-      const {data:fac,error:e1}=r1;
-      if(e1){showError('Erreur: '+e1.message);createBtn.textContent=(client.transporteur?'📦 Envoyer au ramassage':'✅ Valider la commande');createBtn.disabled=false;return;}
       const expanded=expandLignes(ls);
-      await db.from('facture_lignes').insert(expanded.map(x=>({...x,facture_id:fac.id})));
-      await decrementStockForLignes(ls);
-      state.factures=[{...fac,lignes:expanded.map(x=>({...x,facture_id:fac.id}))},...state.factures];
+      const expected=ls.reduce((n,l)=>n+(l.isPack&&l.packComponents?l.packComponents.length:1),0);
+      if(expanded.length!==expected||!expanded.length){showError('Un article ou composant du pack est introuvable. Vérifie les lignes.');createBtn.textContent=(client.transporteur?'📦 Envoyer au ramassage':'✅ Valider la commande');createBtn.disabled=false;return;}
+      const {data:result,error:e1}=await db.rpc('my_create_ticket_v2',{p_invoice:{...insObj0,...(client.transporteur&&client.port?{port:client.port}:{})},p_lines:expanded});
+      if(e1||!result?.facture||!Array.isArray(result.lignes)||!Array.isArray(result.stocks)||!Array.isArray(result.mouvements)){
+        showError('Création non confirmée. Vérifie la liste des tickets avant de réessayer. '+(e1?.message||'Réponse invalide'));
+        createBtn.textContent=(client.transporteur?'📦 Envoyer au ramassage':'✅ Valider la commande');createBtn.disabled=false;return;
+      }
+      if(!applyTicketMutation(result)){showError('Ticket créé: actualise la liste avant de continuer.');return;}
       showToast('Ticket '+num+' créé ✓');
       showListe();
     };
@@ -5972,15 +5981,12 @@ function renderTickets() {
       const lignesChangees=sig(expanded2)!==sig(fac.lignes||[]);
       if(fac.statut==='Annulée'&&lignesChangees){showError('Ticket annulé : les articles ne sont pas modifiables (le stock a déjà été restitué).');return;}
       saveBtn.textContent='⏳ Enregistrement...';saveBtn.disabled=true;
-      const {error:eUp}=await db.from('factures').update(upd).eq('id',fac.id);
-      if(eUp){showError('Erreur: '+eUp.message);saveBtn.textContent='💾 Enregistrer le ticket';saveBtn.disabled=false;return;}
       if(lignesChangees){
-        await restockFacture(fac,'Restitution (modif ticket)');
-        await db.from('facture_lignes').delete().eq('facture_id',fac.id);
-        await db.from('facture_lignes').insert(expanded2.map(x=>({...x,facture_id:fac.id})));
-        await decrementStockForLignes(ls,'Modif ticket');
+        const expected=ls.reduce((n,l)=>n+(l.isPack&&l.packComponents?l.packComponents.length:1),0);
+        if(expanded2.length!==expected||!expanded2.length){showError('Un article du pack est introuvable.');saveBtn.textContent='💾 Enregistrer le ticket';saveBtn.disabled=false;return;}
       }
-      state.factures=state.factures.map(f=>f.id===fac.id?{...f,...upd,...(lignesChangees?{lignes:expanded2.map(x=>({...x,facture_id:fac.id}))}:{})}:f);
+      const {data:result,error:eUp}=await db.rpc('my_edit_ticket_v2',{p_id:fac.id,p_patch:upd,p_expected_status:fac.statut,p_lines:lignesChangees?expanded2:null});
+      if(eUp||!applyTicketMutation(result)){showError('Modification non confirmée: '+(eUp?.message||'Vérifie le ticket avant de réessayer.'));saveBtn.textContent='💾 Enregistrer le ticket';saveBtn.disabled=false;return;}
       showToast('Ticket modifié ✓');showListe();
     };
     totalCard.appendChild(saveBtn);
@@ -6146,14 +6152,10 @@ function renderTickets() {
     delBtn.onclick=async()=>{
       if(!confirm('Supprimer définitivement cette facture ?')) return;
       const dejaAnnulee = fac.statut==='Annulée';
-      const {error}=await db.from('factures').delete().eq('id',fac.id);
-      if(!error){
-        // Ne restituer le stock que si ce ticket n'a pas déjà été annulé
-        // (sinon le stock a déjà été restitué lors de l'annulation → double restitution = stock faussé)
-        if(!dejaAnnulee) await restockFacture(fac,'Restitution (suppression ticket)');
-        state.factures=state.factures.filter(f=>f.id!==fac.id);
-        showToast(dejaAnnulee?'Ticket supprimé (stock déjà restitué à l\'annulation)':'Ticket supprimé — stock restitué');modal.remove();showListe();
-      } else showError('Erreur: '+error.message);
+      const {data:result,error}=await db.rpc('my_close_ticket_v2',{p_id:fac.id,p_action:'delete'});
+      if(!error&&applyTicketMutation(result)){
+        showToast(dejaAnnulee?'Ticket supprimé (stock déjà restitué)':'Ticket supprimé — stock restitué');modal.remove();showListe();
+      }else showError('Suppression non confirmée: '+(error?.message||'Vérifie le ticket.'));
     };
     actionsDiv.appendChild(delBtn);
 
@@ -6404,10 +6406,9 @@ function renderSuiviTransporteur(four, back){
       add('↩ Colis retourné (annule le ticket, remet le stock)','#fcebeb','#a32d2d',async()=>{
         const note=prompt('Retour de '+f.client_nom+' — note (optionnel) :',''); if(note===null) return;
         if(!confirm('Marquer ce colis comme RETOURNÉ ?\n\n• le ticket '+f.numero+' sera annulé\n• le stock des articles sera restitué\n\nConfirmer ?')) return;
-        if(await maj([f.id],{statut:'Annulée',transporteur_probleme:'Retourné',probleme_date:todayStr(),probleme_note:(note||'').trim()||null})){
-          await restockFacture(f,'Retour colis '+f.numero+' ('+four.nom+')');
-          const {data:mv}=await db.from('mouvements_stock').select('*').order('created_at',{ascending:false}).limit(500); if(mv) state.mouvements=mv;
-          sel.delete(f.id); showToast('Colis retourné, stock restitué ✓'); drawAll(); } });
+        const {data:result,error}=await db.rpc('my_close_ticket_v2',{p_id:f.id,p_action:'carrier_return',p_note:(note||'').trim()||null});
+        if(error||!applyTicketMutation(result)){showError('Retour non confirmé: '+(error?.message||'Vérifie le ticket.'));return;}
+        sel.delete(f.id); showToast('Colis retourné, stock restitué ✓'); drawAll(); });
       add('❌ Colis perdu','#f3e5f5','#6a1b9a',async()=>{
         const note=prompt('Colis perdu — note (optionnel) :',''); if(note===null) return;
         if(await maj([f.id],{transporteur_probleme:'Perdu',probleme_date:todayStr(),probleme_note:(note||'').trim()||null})){ sel.delete(f.id); showToast('Colis marqué perdu'); drawAll(); } });
@@ -6563,7 +6564,7 @@ function exportExcelVentes(facs, moisLabel, annee) {
     (f.lignes||[]).forEach(l => {
       const art = state.articles.find(a=>a.id===l.article_id);
       const cat = art ? PRIX_CATALOGUE[art.ref] : null;
-      const cmup = cat ? cat.cmup : (art?.cmup||art?.prix_achat||0);
+      const cmup = Number(art?.cmup||art?.prix_achat||0);
       rows.push({
         'N° Facture': f.numero,
         'Date': new Date(f.created_at).toLocaleDateString('fr-MA'),

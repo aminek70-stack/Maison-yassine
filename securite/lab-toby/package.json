@@ -1,9 +1,9 @@
 {
   "name": "maison-yassine-security-lab",
   "version": "1.0.0",
-  "description": "Laboratoire local Maison Yassine, données synthétiques uniquement",
+  "description": "Laboratoire local Maison Yassine, donn\u00e9es synth\u00e9tiques uniquement",
   "scripts": {
-    "test": "node test-lab.mjs"
+    "test": "node test-lab.mjs && node test-client-sql.mjs && node test-ticket-v2.mjs && node test-ticket-lifecycle.mjs && node test-client-adapter.mjs && node test-source.mjs"
   },
   "keywords": [],
   "author": "",
