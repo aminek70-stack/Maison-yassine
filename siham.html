@@ -48,6 +48,27 @@ input,select,button,textarea{font-family:inherit}
   .no-print{display:none!important}
   #print-area{display:block!important}
 }
+
+/* Maison Yassine — brouillon interface, sans logique métier */
+body{background:#faf7f5}
+#mobile-menu{background:#472234!important}
+#sidebar-header{background:rgba(255,255,255,.035)}
+#sidebar-nav{padding:10px 10px!important;min-height:0}
+#sidebar-nav .my-nav-group{margin:4px 0 13px}
+#sidebar-nav .my-nav-label{color:#e0bdce;font-size:10px;letter-spacing:.075em;text-transform:uppercase;font-weight:800;padding:5px 10px}
+#sidebar-nav .my-nav-button{display:flex;align-items:center;gap:9px;width:100%;min-height:42px;box-sizing:border-box;margin:2px 0;padding:9px 10px;border:1px solid transparent;border-radius:10px;background:transparent;color:#f2e8ee;font-size:13px;font-weight:600;cursor:pointer;text-align:left}
+#sidebar-nav .my-nav-button:hover{background:rgba(255,255,255,.09)}
+#sidebar-nav .my-nav-button[aria-current="page"]{background:#f5e4ed;color:#522138;border-color:#f5e4ed;font-weight:800}
+#sidebar-nav .my-nav-button:focus-visible,.my-shortcut:focus-visible{outline:3px solid #f5be72;outline-offset:2px}
+#mobile-topbar{background:#472234!important}
+.my-shortcuts{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:10px;margin:0 0 16px}
+.my-shortcut{background:#fff;border:1px solid #eadce4;border-radius:13px;padding:11px 12px;min-height:56px;color:#522138;text-align:left;font-weight:750;cursor:pointer;display:flex;gap:9px;align-items:center;box-shadow:0 2px 7px #4722340a}
+.my-shortcut:hover{background:#fcf1f6;border-color:#cba2b7}
+.my-shortcut-mark{background:#f4e4ed;border-radius:9px;padding:7px;min-width:32px;text-align:center}
+.my-quick-label{font-size:12px;color:#6f5964;font-weight:800;margin:0 0 8px}
+@media(max-width:768px){#sidebar-nav .my-nav-button{min-height:44px!important;padding:9px 10px!important}.my-shortcuts{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}.my-shortcut{min-height:52px;min-width:0;padding:9px;font-size:12px}#mobile-menu{padding-top:62px;max-height:100dvh}#sidebar-header{padding:10px 12px!important}}
+@media print{.my-quick-panel,#mobile-topbar,#mobile-menu{display:none!important}}
+
 </style>
 </head>
 <body>
@@ -731,6 +752,40 @@ function renderApp() {
     ...(state.user?.role==='admin'?[{id:'employes',icon:'users',label:'Employés'}]:[])
   ];
 
+
+  const navSections = [
+    {label:'Accueil', ids:['dashboard']},
+    {label:'Ventes & livraison', ids:['facturation','ramassage','consignation']},
+    {label:'Stock & produits', ids:['stock','articles','inventaire','packs','etiquettes','fournisseurs']},
+    {label:'Pilotage', ids:['rapport','rentabilite','charges','employes']},
+  ];
+  const navMap = new Map(nav.map(n=>[n.id,n]));
+  function navigateTo(id) {
+    if (!navMap.has(id)) return;
+    state.page=id; render(renderApp());
+  }
+  const groupedNav = navSections.map(section=>{
+    const items=section.ids.map(id=>navMap.get(id)).filter(Boolean);
+    if(!items.length) return null;
+    return h('section',{className:'my-nav-group','aria-label':section.label},
+      h('div',{className:'my-nav-label'},section.label),
+      ...items.map(n=>h('button',{type:'button',className:'my-nav-button','aria-current':state.page===n.id?'page':null,
+        onClick:()=>navigateTo(n.id)},
+        h('span',{'aria-hidden':'true',style:{fontSize:'16px',flexShrink:0,width:'22px',textAlign:'center'}},ICONS[n.icon]||'•'),n.label))
+    );
+  }).filter(Boolean);
+  // Fallback for future permitted navigation entries not assigned to a group.
+  const assigned=new Set(navSections.flatMap(s=>s.ids));
+  for(const n of nav.filter(n=>!assigned.has(n.id))) groupedNav.push(
+    h('button',{type:'button',className:'my-nav-button','aria-current':state.page===n.id?'page':null,onClick:()=>navigateTo(n.id)},n.label));
+  const quickIds = ["facturation","ramassage","stock","articles"];
+  const quickPanel = state.page==='dashboard' ? h('section',{className:'my-quick-panel no-print','aria-label':'Accès rapides'},
+    h('p',{className:'my-quick-label'},'ACCÈS RAPIDES'),
+    h('div',{className:'my-shortcuts'},
+      ...quickIds.map(id=>navMap.get(id)).filter(Boolean).map(n=>h('button',{type:'button',className:'my-shortcut',onClick:()=>navigateTo(n.id)},
+        h('span',{className:'my-shortcut-mark','aria-hidden':'true'},ICONS[n.icon]||'•'),h('span',{},n.label)))
+    )) : null;
+
   // Mobile detection
   const isMobile = window.innerWidth <= 768;
   const [menuOpen, setMenuOpen] = [false, v => {
@@ -749,12 +804,8 @@ function renderApp() {
         )
       )
     ),
-    h('nav',{id:'sidebar-nav',style:{flex:1,padding:'10px 0',overflowY:'auto'},onClick:()=>{ if(window.innerWidth<=768) { const m=document.getElementById('mobile-menu');const o=document.getElementById('menu-overlay');if(m){m.style.transform='translateX(-100%)';m.setAttribute('data-open','0');}if(o)o.style.display='none';} }},
-      ...nav.map(n=>h('button',{
-        onClick:()=>{ state.page=n.id; render(renderApp()); },
-        style:{width:'100%',display:'flex',alignItems:'center',gap:'9px',padding:'11px 14px',background:state.page===n.id?'rgba(233,69,96,0.2)':'none',border:'none',borderLeft:state.page===n.id?`3px solid ${C.accent}`:'3px solid transparent',cursor:'pointer',color:state.page===n.id?'#fff':'rgba(255,255,255,0.5)',fontSize:'13px',fontWeight:state.page===n.id?700:400,textAlign:'left'}},
-        h('span',{style:{fontSize:'16px',flexShrink:0,width:'22px',textAlign:'center',display:'inline-block'}},ICONS[n.icon]||'•'), n.label
-      ))
+    h('nav',{id:'sidebar-nav','aria-label':'Navigation principale',style:{flex:1,padding:'10px 0',overflowY:'auto'},onClick:()=>{ if(window.innerWidth<=768) { const m=document.getElementById('mobile-menu');const o=document.getElementById('menu-overlay');if(m){m.style.transform='translateX(-100%)';m.setAttribute('data-open','0');}if(o)o.style.display='none';} }},
+      ...groupedNav
     ),
     h('div',{id:'sidebar-footer',style:{padding:'10px 12px',borderBottom:'1px solid rgba(255,255,255,0.1)'}},
       h('div',{style:{background:'rgba(15,110,86,0.2)',borderRadius:'8px',padding:'7px 10px',display:'flex',alignItems:'center',gap:'7px'}},
@@ -790,7 +841,7 @@ function renderApp() {
   };
 
   const main = h('main',{id:'main-content',style:{marginLeft: window.innerWidth<=768?'0':'215px',padding: window.innerWidth<=768?'60px 12px 12px':'22px',minHeight:'100vh',minWidth:0}},
-    (pages[state.page]||renderDashboard)()
+    quickPanel, (pages[state.page]||renderDashboard)()
   );
 
 
@@ -808,7 +859,7 @@ function renderApp() {
     }
   },
     h('button',{
-      onClick: toggleMenu,
+      onClick: toggleMenu,'aria-label':'Ouvrir le menu','aria-controls':'mobile-menu',
       style:{border:'none',background:'rgba(255,255,255,0.2)',borderRadius:'8px',padding:'8px',cursor:'pointer',color:'#fff',display:'flex',alignItems:'center',justifyContent:'center',width:'38px',height:'38px'}
     },
       h('span',{style:{display:'flex',flexDirection:'column',gap:'4px',width:'20px'}},
@@ -819,15 +870,7 @@ function renderApp() {
     ),
     h('div',{style:{textAlign:'center'}},
       h('p',{style:{margin:0,fontWeight:800,fontSize:'14px',color:'#fff',fontStyle:'italic'}},
-        state.page==='dashboard'?'Tableau de bord':
-        state.page==='articles'?'Articles':
-        state.page==='stock'?'Stock':
-        state.page==='facturation'?'Tickets':
-        state.page==='fournisseurs'?'Fournisseurs':
-        state.page==='packs'?'Packs':
-        state.page==='etiquettes'?'Étiquettes':
-        state.page==='rapport'?'Rapports':
-        state.page==='employes'?'Employés':'Maison Yassine'
+        navMap.get(state.page)?.label || 'Maison Yassine'
       ),
       h('p',{style:{margin:0,fontSize:'10px',color:'#f9a8d4',fontWeight:700,lineHeight:'1.2'}},' Welcome Siham')
     ),
