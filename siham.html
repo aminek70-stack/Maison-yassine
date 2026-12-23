@@ -4831,32 +4831,48 @@ function renderConsignation() {
 // ===== EMPLOYES (ADMIN) =====
 function renderEmployes() {
   const wrap=h('div',{});
+  let busy=false;
   function refresh(){wrap.innerHTML='';wrap.appendChild(buildUI());}
   function buildUI(){
-    async function save(form,editId){
-      if(!form.nom||!form.email){showError('Nom et email obligatoires');return;}
-      if(editId){
-        const{error}=await db.from('employes').update(form).eq('id',editId);
-        if(error){showError('Erreur: '+error.message);return;}
-        state.employes=state.employes.map(e=>e.id===editId?{...e,...form}:e);
-      } else {
-        const{data,error}=await db.from('employes').insert(form).select().single();
-        if(error){showError('Erreur: '+error.message);return;}
-        state.employes=[...state.employes,data];
+    async function manage(input){
+      const {data,error}=await db.functions.invoke('manage-employees',{body:input});
+      if(error){
+        let message='Opération non confirmée. Rechargez la liste avant de réessayer.';
+        try{const details=await error.context?.json(); if(typeof details?.error==='string')message=details.error;}catch{}
+        throw new Error(message);
       }
-      showToast('Employé sauvegardé ✓');
-      document.getElementById('emp-modal')?.remove();
-      refresh();
+      if(!data || data.error)throw new Error(data?.error||'Réponse indisponible.');
+      return data;
+    }
+    function replaceEmployee(employee){
+      if(!employee?.id)throw new Error('Profil non confirmé.');
+      const existing=state.employes.some(e=>e.id===employee.id);
+      state.employes=existing?state.employes.map(e=>e.id===employee.id?employee:e):[...state.employes,employee];
+    }
+    async function save(form,editId){
+      if(busy)return;
+      if(!form.nom.trim()||!form.email.trim()){showError('Nom et email obligatoires');return;}
+      if((!editId||form.password)&& (form.password.length<12||new TextEncoder().encode(form.password).length>72)){showError('Le mot de passe doit contenir au moins 12 caractères (72 octets maximum).');return;}
+      busy=true;
+      let profileSaved=false;
+      try{
+        const result=await manage({action:editId?'update':'create',id:editId,nom:form.nom,email:form.email,role:form.role,...(!editId?{password:form.password}:{})});
+        replaceEmployee(result.employee); profileSaved=true;
+        if(editId&&form.password)await manage({action:'password',id:editId,password:form.password});
+        showToast('Employé sauvegardé ✓');
+        document.getElementById('emp-modal')?.remove();
+      }catch(e){showError((profileSaved?'Profil sauvegardé ; changement de mot de passe non confirmé. ':'')+e.message);}
+      finally{form.password='';busy=false;document.getElementById('emp-modal')?.querySelector('input[type=password]')&&(document.getElementById('emp-modal').querySelector('input[type=password]').value='');refresh();}
     }
     async function toggle(emp){
-      await db.from('employes').update({actif:!emp.actif}).eq('id',emp.id);
-      state.employes=state.employes.map(e=>e.id===emp.id?{...e,actif:!e.actif}:e);
-      showToast('Statut modifié ✓');
-      refresh();
+      if(busy)return;busy=true;
+      try{const result=await manage({action:'toggle',id:emp.id,actif:!emp.actif});replaceEmployee(result.employee);showToast('Statut modifié ✓');}
+      catch(e){showError(e.message);}
+      finally{busy=false;refresh();}
     }
     function openModal(emp=null){
       document.getElementById('emp-modal')?.remove();
-      const form={nom:emp?.nom||'',email:emp?.email||'',mot_de_passe:emp?.mot_de_passe||'',role:emp?.role||'employe',actif:emp?.actif!==undefined?emp.actif:true};
+      const form={nom:emp?.nom||'',email:emp?.email||'',password:'',role:emp?.role||'employe',actif:emp?.actif!==undefined?emp.actif:true};
       const modal=h('div',{id:'emp-modal',style:{position:'fixed',inset:0,background:'rgba(0,0,0,0.5)',display:'flex',alignItems:'center',justifyContent:'center',zIndex:9999,padding:'12px'}},
         h('div',{style:{background:'#fff',borderRadius:'14px',width:'100%',maxWidth:'460px'}},
           h('div',{style:{display:'flex',alignItems:'center',justifyContent:'space-between',padding:'14px 18px',borderBottom:'1px solid rgba(0,0,0,0.08)'}},
@@ -4866,7 +4882,7 @@ function renderEmployes() {
           h('div',{style:{padding:'16px 18px'}},
             field('Nom complet *',h('input',{value:form.nom,onInput:e=>form.nom=e.target.value,style:inp})),
             field('Email *',h('input',{type:'email',value:form.email,onInput:e=>form.email=e.target.value,style:inp})),
-            field('Mot de passe',h('input',{type:'text',value:form.mot_de_passe,placeholder:emp?'Laisser vide = inchangé':'Nouveau mot de passe',onInput:e=>form.mot_de_passe=e.target.value,style:inp})),
+            field('Mot de passe',h('input',{type:'password',autocomplete:'new-password',value:form.password,placeholder:emp?'Laisser vide = inchangé':'12 caractères minimum',onInput:e=>form.password=e.target.value,style:inp})),
             field('Rôle',h('select',{onChange:e=>form.role=e.target.value,style:inp},
               h('option',{value:'employe',selected:form.role==='employe'},'Employé'),
               h('option',{value:'admin',selected:form.role==='admin'},'Administrateur')
